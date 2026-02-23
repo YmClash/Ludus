@@ -1,0 +1,332 @@
+/* ═══════════════════════════════════════════════════════
+   Chess Game Page Styles
+   ═══════════════════════════════════════════════════════ */
+
+.page {
+    padding-top: 80px;
+    padding-bottom: var(--space-2xl);
+    min-height: 100vh;
+}
+
+.gameLayout {
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 0 var(--space-xl);
+    display: grid;
+    grid-template-columns: 260px 1fr 220px;
+    gap: var(--space-xl);
+    align-items: start;
+}
+
+/* ─── Sidebar ───────────────────────────────────────── */
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.gameInfo h1 {
+    font-size: 1.5rem;
+    color: var(--text-primary);
+    margin-bottom: var(--space-sm);
+}
+
+.statusBadge {
+    margin-bottom: var(--space-sm);
+}
+
+.playerCard {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    padding: var(--space-md);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    position: relative;
+}
+
+.playerAvatar {
+    font-size: 2rem;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-sm);
+}
+
+.playerName {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.playerElo {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.turnIndicator {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--success);
+    animation: pulse-gold 1.5s ease-in-out infinite;
+    box-shadow: 0 0 8px var(--success);
+}
+
+.capturedPieces {
+    min-height: 24px;
+    padding: 0 var(--space-sm);
+}
+
+.captured {
+    font-size: 1.2rem;
+    letter-spacing: 2px;
+    opacity: 0.7;
+}
+
+.boardSpacer {
+    flex: 1;
+    min-height: 40px;
+}
+
+.controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+}
+
+/* ─── Board ─────────────────────────────────────────── */
+.boardContainer {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: min(70vw, 560px);
+    height: min(70vw, 560px);
+    border: 3px solid var(--border-gold);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    box-shadow: var(--shadow-gold), var(--shadow-lg);
+}
+
+.square {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background var(--transition-fast);
+    user-select: none;
+}
+
+.light {
+    background: #e8d5b5;
+}
+
+.dark {
+    background: #b58863;
+}
+
+.square:hover {
+    filter: brightness(1.15);
+}
+
+.selected {
+    background: rgba(240, 192, 64, 0.65) !important;
+    box-shadow: inset 0 0 12px rgba(240, 192, 64, 0.4);
+}
+
+.lastMove {
+    background: rgba(96, 165, 250, 0.25) !important;
+}
+
+/* ─── Pieces ────────────────────────────────────────── */
+.piece {
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    line-height: 1;
+    cursor: grab;
+    transition: transform var(--transition-fast);
+    filter: drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.3));
+}
+
+.piece:hover {
+    transform: scale(1.1);
+}
+
+.whitePiece {
+    color: #fff;
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.5), 1px 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.blackPiece {
+    color: #1a1a2e;
+    text-shadow: 0 0 4px rgba(255, 255, 255, 0.15);
+}
+
+/* ─── Labels ────────────────────────────────────────── */
+.rankLabel {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+}
+
+.fileLabel {
+    position: absolute;
+    bottom: 2px;
+    right: 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+}
+
+.light .rankLabel,
+.light .fileLabel {
+    color: rgba(139, 100, 60, 0.6);
+}
+
+.dark .rankLabel,
+.dark .fileLabel {
+    color: rgba(220, 195, 160, 0.5);
+}
+
+/* ─── History Sidebar ───────────────────────────────── */
+.historySidebar {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.historyTitle {
+    font-family: var(--font-heading);
+    font-size: 1rem;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-md);
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.moveList {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.emptyHistory {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-style: italic;
+}
+
+.moveEntry {
+    display: flex;
+    gap: var(--space-sm);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    font-family: "Courier New", monospace;
+    transition: background var(--transition-fast);
+}
+
+.moveEntry:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.moveNumber {
+    color: var(--text-muted);
+    min-width: 28px;
+}
+
+.moveNotation {
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+/* ─── Legal Move Indicators ─────────────────────────── */
+.legalDot {
+    position: absolute;
+    width: 25%;
+    height: 25%;
+    border-radius: 50%;
+    background: rgba(74, 222, 128, 0.5);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.legalCapture {
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    border: 3px solid rgba(251, 191, 36, 0.6);
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* ─── WS Message ────────────────────────────────────── */
+.wsMessage {
+    padding: var(--space-sm) var(--space-md);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+/* ─── Legal Count ───────────────────────────────────── */
+.legalCount {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    padding: 4px 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-sm);
+}
+
+/* ─── Responsive ────────────────────────────────────── */
+@media (max-width: 1024px) {
+    .gameLayout {
+        grid-template-columns: 1fr;
+        gap: var(--space-lg);
+    }
+
+    .sidebar {
+        order: -1;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-md);
+    }
+
+    .boardSpacer {
+        display: none;
+    }
+
+    .controls {
+        flex-direction: row;
+        margin-top: 0;
+    }
+
+    .historySidebar {
+        max-height: 200px;
+    }
+}

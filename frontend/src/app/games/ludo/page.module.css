@@ -1,0 +1,382 @@
+/* ═══════════════════════════════════════════════════════
+   Ludo Board — Authentic 15x15 Cross Layout
+   ═══════════════════════════════════════════════════════ */
+
+.page {
+    padding-top: 80px;
+    padding-bottom: var(--space-2xl);
+    min-height: 100vh;
+}
+
+.gameLayout {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 var(--space-xl);
+    display: grid;
+    grid-template-columns: 260px 1fr 200px;
+    gap: var(--space-xl);
+    align-items: start;
+}
+
+/* ─── Sidebar ───────────────────────────────────────── */
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.gameInfo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.gameInfo h1 {
+    font-size: 1.5rem;
+}
+
+.diceArea {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.diceBtn {
+    width: 80px;
+    height: 80px;
+    border-radius: var(--radius-lg);
+    background: var(--bg-card);
+    border: 2px solid var(--border-gold);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-normal);
+    box-shadow: var(--shadow-gold);
+}
+
+.diceBtn:hover:not(:disabled) {
+    transform: scale(1.08);
+}
+
+.diceBtn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.diceRolling {
+    animation: rotate-slow 0.3s linear infinite;
+}
+
+.diceValue {
+    font-size: 2.8rem;
+}
+
+.diceLabel {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.messageBar {
+    padding: var(--space-sm) var(--space-md);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.playerCard {
+    padding: var(--space-md);
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+}
+
+.redCard {
+    border-left: 3px solid #ef4444;
+}
+
+.blueCard {
+    border-left: 3px solid #3b82f6;
+}
+
+.playerHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-sm);
+}
+
+.playerName {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.turnDot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 8px var(--success);
+    animation: pulse-gold 1.5s ease-in-out infinite;
+}
+
+.tokenRow {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-xs);
+}
+
+.yardToken {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    cursor: default;
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    transition: all var(--transition-fast);
+}
+
+.clickable {
+    cursor: pointer;
+    border-color: var(--accent);
+    animation: pulse-gold 1.5s ease-in-out infinite;
+}
+
+.clickable:hover {
+    background: var(--bg-card-hover);
+    transform: scale(1.05);
+}
+
+.redToken {}
+
+.blueTokenBtn {}
+
+.controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+}
+
+/* ─── Board ─────────────────────────────────────────── */
+.boardContainer {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    grid-template-rows: repeat(15, 1fr);
+    width: min(75vw, 600px);
+    aspect-ratio: 1 / 1;
+    border: 3px solid #222;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+    background: #1a1a2e;
+}
+
+.cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0.5px solid rgba(0, 0, 0, 0.15);
+    position: relative;
+    font-size: 0.6rem;
+}
+
+/* ─── Yard Corners ──────────────────────────────────── */
+.yardRed {
+    background: #ef4444;
+}
+
+.yardGreen {
+    background: #22c55e;
+}
+
+.yardBlue {
+    background: #3b82f6;
+}
+
+.yardYellow {
+    background: #eab308;
+}
+
+.yardInner {
+    width: 75%;
+    height: 75%;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ─── Track Cells ───────────────────────────────────── */
+.trackCell {
+    background: #f8f8f8;
+    border-color: rgba(0, 0, 0, 0.2);
+}
+
+.safeCell {
+    background: #e5e5e5;
+}
+
+.startRed {
+    background: #fca5a5 !important;
+}
+
+.startBlue {
+    background: #93c5fd !important;
+}
+
+.startGreen {
+    background: #86efac !important;
+}
+
+.startYellow {
+    background: #fde68a !important;
+}
+
+.starIcon {
+    font-size: 0.7rem;
+    color: rgba(0, 0, 0, 0.3);
+}
+
+/* ─── Home Stretches ────────────────────────────────── */
+.homeStretchRed {
+    background: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+.homeStretchBlue {
+    background: #93c5fd;
+    border-color: rgba(59, 130, 246, 0.3);
+}
+
+/* ─── Center ────────────────────────────────────────── */
+.centerDefault {
+    background: #e5e5e5;
+}
+
+.centerRed {
+    background: #ef4444;
+}
+
+.centerBlueC {
+    background: #3b82f6;
+}
+
+.centerGreen {
+    background: #22c55e;
+}
+
+.centerYellow {
+    background: #eab308;
+}
+
+.centerHome {
+    background: linear-gradient(135deg, #ef4444 25%, #22c55e 25%, #22c55e 50%, #eab308 50%, #eab308 75%, #3b82f6 75%);
+    font-size: 1rem;
+}
+
+/* ─── Token Circles ─────────────────────────────────── */
+.tokenCircle {
+    width: 70%;
+    height: 70%;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    font-weight: 700;
+    color: white;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    z-index: 2;
+}
+
+.tokenRed {
+    background: radial-gradient(circle at 35% 35%, #ff6b6b, #dc2626);
+    border: 2px solid #991b1b;
+}
+
+.tokenBlue {
+    background: radial-gradient(circle at 35% 35%, #60a5fa, #2563eb);
+    border: 2px solid #1e40af;
+}
+
+/* ─── Empty Cell ────────────────────────────────────── */
+.emptyCell {
+    background: transparent;
+    border-color: transparent;
+}
+
+/* ─── History ───────────────────────────────────────── */
+.history {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.history h3 {
+    font-family: var(--font-heading);
+    font-size: 1rem;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-md);
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.moveList {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.empty {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-style: italic;
+}
+
+.move {
+    display: flex;
+    gap: var(--space-sm);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    font-family: monospace;
+}
+
+.move:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.moveNum {
+    color: var(--text-muted);
+    min-width: 24px;
+}
+
+/* ─── Responsive ────────────────────────────────────── */
+@media (max-width: 1024px) {
+    .gameLayout {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+        order: -1;
+    }
+}

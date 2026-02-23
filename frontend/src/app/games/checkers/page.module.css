@@ -1,0 +1,204 @@
+/* Checkers Game Page */
+
+.page {
+    padding-top: 80px;
+    padding-bottom: var(--space-2xl);
+    min-height: 100vh;
+}
+
+.gameLayout {
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 0 var(--space-xl);
+    display: grid;
+    grid-template-columns: 240px 1fr 200px;
+    gap: var(--space-xl);
+    align-items: start;
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.gameInfo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.gameInfo h1 {
+    font-size: 1.5rem;
+}
+
+.playerCard {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    padding: var(--space-md);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    position: relative;
+}
+
+.playerIcon {
+    font-size: 1.8rem;
+}
+
+.playerName {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.playerPieces {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.turnDot {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 8px var(--success);
+    animation: pulse-gold 1.5s ease-in-out infinite;
+}
+
+.controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+}
+
+/* Board */
+.boardContainer {
+    display: flex;
+    justify-content: center;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: min(80vw, 560px);
+    aspect-ratio: 1 / 1;
+    border: 3px solid var(--border-gold);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    box-shadow: var(--shadow-gold), var(--shadow-lg);
+}
+
+.square {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: background var(--transition-fast);
+    aspect-ratio: 1 / 1;
+}
+
+.lightSquare {
+    background: #e8d5b5;
+    cursor: default;
+}
+
+.darkSquare {
+    background: #3d6b3d;
+}
+
+.darkSquare:hover {
+    filter: brightness(1.15);
+}
+
+.selected {
+    background: rgba(240, 192, 64, 0.65) !important;
+}
+
+.lastMove {
+    background: rgba(96, 165, 250, 0.25) !important;
+}
+
+.piece {
+    font-size: 2.5rem;
+    line-height: 1;
+    transition: transform var(--transition-fast);
+    filter: drop-shadow(1px 1px 3px rgba(0, 0, 0, 0.4));
+}
+
+.piece:hover {
+    transform: scale(1.15);
+}
+
+/* History */
+.history {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.history h3 {
+    font-family: var(--font-heading);
+    font-size: 1rem;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-md);
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.moveList {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.empty {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-style: italic;
+}
+
+.move {
+    display: flex;
+    gap: var(--space-sm);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    font-family: monospace;
+}
+
+.move:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.moveNum {
+    color: var(--text-muted);
+    min-width: 24px;
+}
+
+@media (max-width: 1024px) {
+    .gameLayout {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+        order: -1;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .controls {
+        flex-direction: row;
+        margin-top: 0;
+    }
+}

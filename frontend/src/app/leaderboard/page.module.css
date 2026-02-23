@@ -1,0 +1,199 @@
+/* ═══════════════════════════════════════════════════════
+   Leaderboard Page — Dark Arena Rankings
+   ═══════════════════════════════════════════════════════ */
+
+.page {
+    padding-top: 80px;
+    padding-bottom: var(--space-2xl);
+    min-height: 100vh;
+}
+
+.container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 var(--space-xl);
+}
+
+.header {
+    text-align: center;
+    margin-bottom: var(--space-2xl);
+}
+
+.header h1 {
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    background: var(--gradient-gold);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.subtitle {
+    color: var(--text-muted);
+    margin-top: var(--space-xs);
+}
+
+.loading,
+.error,
+.empty {
+    text-align: center;
+    padding: var(--space-2xl);
+    color: var(--text-muted);
+}
+
+.error {
+    color: #ef4444;
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-lg);
+}
+
+.ctaBtn {
+    padding: 12px 24px;
+    background: var(--gradient-gold);
+    color: #000;
+    font-weight: 700;
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    transition: all var(--transition-normal);
+}
+
+.ctaBtn:hover {
+    box-shadow: var(--shadow-gold);
+    transform: translateY(-1px);
+}
+
+/* ─── Table ───────────────────────────────────────── */
+.table {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.tableHeader {
+    display: grid;
+    grid-template-columns: 50px 1.5fr 80px 100px 1fr 80px;
+    gap: var(--space-sm);
+    padding: 12px 20px;
+    background: rgba(212, 175, 55, 0.05);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 50px 1.5fr 80px 100px 1fr 80px;
+    gap: var(--space-sm);
+    padding: 14px 20px;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    transition: background var(--transition-fast);
+    font-size: 0.9rem;
+}
+
+.row:last-child {
+    border-bottom: none;
+}
+
+.row:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.topRow {
+    background: rgba(212, 175, 55, 0.03);
+}
+
+.topRow:hover {
+    background: rgba(212, 175, 55, 0.06);
+}
+
+.colRank {
+    text-align: center;
+    font-weight: 600;
+}
+
+.medalRank {
+    font-size: 1.3rem;
+}
+
+.colName strong {
+    color: var(--text-primary);
+}
+
+.eloValue {
+    font-weight: 700;
+    font-family: monospace;
+    color: var(--accent);
+}
+
+.colTier {
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    text-align: center;
+}
+
+.tierLegend {
+    background: rgba(212, 175, 55, 0.15);
+    color: #d4af37;
+}
+
+.tierMaster {
+    background: rgba(168, 85, 247, 0.15);
+    color: #a855f7;
+}
+
+.tierVeteran {
+    background: rgba(59, 130, 246, 0.15);
+    color: #3b82f6;
+}
+
+.tierGlad {
+    background: rgba(34, 197, 94, 0.15);
+    color: #22c55e;
+}
+
+.tierNovice {
+    background: rgba(107, 114, 128, 0.15);
+    color: #9ca3af;
+}
+
+.colGames {
+    font-size: 0.85rem;
+}
+
+.record {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-left: 6px;
+}
+
+.colWinRate {
+    font-weight: 600;
+    text-align: right;
+    font-family: monospace;
+}
+
+/* ─── Responsive ──────────────────────────────────── */
+@media (max-width: 768px) {
+
+    .tableHeader,
+    .row {
+        grid-template-columns: 40px 1fr 60px 80px;
+    }
+
+    .colGames,
+    .colWinRate {
+        display: none;
+    }
+}

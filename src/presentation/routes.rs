@@ -1,0 +1,41 @@
+use axum::{
+    routing::{get, post},
+    Router,
+};
+
+use super::handlers::auth_handler;
+use super::handlers::game_handler;
+use super::state::AppState;
+use super::ws::handler as ws_handler;
+
+/// Build the complete Axum router with all routes.
+pub fn create_router(state: AppState) -> Router {
+    Router::new()
+        // Health check
+        .route("/health", get(health))
+        // Auth API
+        .route("/api/auth/signup", post(auth_handler::signup))
+        .route("/api/auth/login", post(auth_handler::login))
+        .route("/api/auth/me", get(auth_handler::me))
+        // Leaderboard
+        .route("/api/leaderboard", get(auth_handler::leaderboard))
+        // Game REST API
+        .route("/api/games", post(game_handler::create_game))
+        .route("/api/games", get(game_handler::list_games))
+        .route("/api/games/{id}", get(game_handler::get_game))
+        .route("/api/games/{id}/join", post(game_handler::join_game))
+        .route("/api/games/{id}/moves", post(game_handler::make_move))
+        .route("/api/games/{id}/resign", post(game_handler::resign))
+        .route(
+            "/api/games/{id}/state",
+            get(game_handler::get_game_engine_state),
+        )
+        // WebSocket
+        .route("/ws/game/{id}", get(ws_handler::ws_upgrade))
+        .with_state(state)
+}
+
+/// Simple health check endpoint.
+async fn health() -> &'static str {
+    "🏛️ Ludus — Le Colisée de la Logique — Status: ONLINE"
+}
