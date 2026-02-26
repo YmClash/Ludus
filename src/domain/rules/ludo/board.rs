@@ -24,25 +24,26 @@ impl LudoColor {
     }
 
     /// Starting position on the shared track (0-51).
-    /// Each player enters at a different point on the 52-square track.
-    /// Clockwise order: Red(0) → Green(13) → Yellow(26) → Blue(39)
+    /// Each player enters at the safe square adjacent to their yard.
+    /// Clockwise order: Red(47) → Green(8) → Yellow(21) → Blue(34)
     pub fn start_position(&self) -> u8 {
         match self {
-            LudoColor::Red => 0,
-            LudoColor::Blue => 39,
-            LudoColor::Green => 13,
-            LudoColor::Yellow => 26,
+            LudoColor::Red => 47,    // [6,1] — just below Red yard (top-left)
+            LudoColor::Blue => 34,   // [13,6] — just right of Blue yard (bottom-left)
+            LudoColor::Green => 8,   // [1,8] — just left of Green yard (top-right)
+            LudoColor::Yellow => 21, // [8,13] — just above Yellow yard (bottom-right)
         }
     }
 
     /// The position just before entering the home stretch.
-    /// After completing a full lap, a token enters its home column.
+    /// After completing a full lap (52 squares), the token enters home stretch.
+    /// home_entry = start_position - 1 (mod 52)
     pub fn home_entry(&self) -> u8 {
         match self {
-            LudoColor::Red => 50,
-            LudoColor::Blue => 37,
-            LudoColor::Green => 11,
-            LudoColor::Yellow => 24,
+            LudoColor::Red => 46,    // [6,0] — then enters Red home stretch at [7,1]
+            LudoColor::Blue => 33,   // [14,6] — then enters Blue home stretch at [13,7]
+            LudoColor::Green => 7,   // [0,8] — then enters Green home stretch
+            LudoColor::Yellow => 20, // [8,14] — then enters Yellow home stretch
         }
     }
 }

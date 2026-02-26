@@ -264,6 +264,16 @@
     border-color: rgba(59, 130, 246, 0.3);
 }
 
+.homeStretchGreen {
+    background: #86efac;
+    border-color: rgba(34, 197, 94, 0.3);
+}
+
+.homeStretchYellow {
+    background: #fde68a;
+    border-color: rgba(234, 179, 8, 0.3);
+}
+
 /* ─── Center ────────────────────────────────────────── */
 .centerDefault {
     background: #e5e5e5;

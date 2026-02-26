@@ -73,8 +73,23 @@ const RED_HOME_STRETCH: [number, number][] = [
 const BLUE_HOME_STRETCH: [number, number][] = [
     [13, 7], [12, 7], [11, 7], [10, 7], [9, 7],
 ];
+// Green home stretch: col 7, rows 1→5 (going DOWN from Green yard toward center)
+const GREEN_HOME_STRETCH: [number, number][] = [
+    [1, 7], [2, 7], [3, 7], [4, 7], [5, 7],
+];
+// Yellow home stretch: row 7, cols 13→9 (going LEFT from Yellow yard toward center)
+const YELLOW_HOME_STRETCH: [number, number][] = [
+    [7, 13], [7, 12], [7, 11], [7, 10], [7, 9],
+];
 
 const SAFE_SQUARES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+// Start positions: the safe square adjacent to each yard
+const START_POSITIONS: Record<number, "red" | "blue" | "green" | "yellow"> = {
+    47: "red",   // [6,1]
+    8: "green",  // [1,8]
+    21: "yellow", // [8,13]
+    34: "blue",  // [13,6]
+};
 
 // ─── Component ───────────────────────────────────────
 export default function LudoPage() {
@@ -291,7 +306,7 @@ export default function LudoPage() {
             if (token.state === "yard") {
                 if (diceValue !== 6) return;
                 token.state = "track";
-                token.position = currentPlayer === 0 ? 0 : 39;
+                token.position = currentPlayer === 0 ? 47 : 34;
                 setMessage(`${color} — Pion ${tokenIndex + 1} entre en jeu !`);
             } else if (token.state === "track") {
                 token.position = (token.position + diceValue) % 52;
@@ -383,7 +398,7 @@ export default function LudoPage() {
         safe?: boolean;
         start?: "red" | "blue" | "green" | "yellow";
         homeStretchIndex?: number;
-        homeStretchColor?: "red" | "blue";
+        homeStretchColor?: "red" | "blue" | "green" | "yellow";
     } {
         if (row < 6 && col < 6) return { type: "yard-red" };
         if (row < 6 && col > 8) return { type: "yard-green" };
@@ -394,11 +409,7 @@ export default function LudoPage() {
         for (let i = 0; i < TRACK_CELLS.length; i++) {
             if (TRACK_CELLS[i][0] === row && TRACK_CELLS[i][1] === col) {
                 const safe = SAFE_SQUARES.has(i);
-                let start: "red" | "blue" | "green" | "yellow" | undefined;
-                if (i === 0) start = "red";
-                if (i === 13) start = "blue";
-                if (i === 26) start = "green";
-                if (i === 39) start = "yellow";
+                const start = START_POSITIONS[i];
                 return { type: "track", trackIndex: i, safe, start };
             }
         }
@@ -410,6 +421,14 @@ export default function LudoPage() {
         for (let i = 0; i < BLUE_HOME_STRETCH.length; i++) {
             if (BLUE_HOME_STRETCH[i][0] === row && BLUE_HOME_STRETCH[i][1] === col)
                 return { type: "home-blue", homeStretchIndex: i, homeStretchColor: "blue" };
+        }
+        for (let i = 0; i < GREEN_HOME_STRETCH.length; i++) {
+            if (GREEN_HOME_STRETCH[i][0] === row && GREEN_HOME_STRETCH[i][1] === col)
+                return { type: "home-green", homeStretchIndex: i, homeStretchColor: "green" };
+        }
+        for (let i = 0; i < YELLOW_HOME_STRETCH.length; i++) {
+            if (YELLOW_HOME_STRETCH[i][0] === row && YELLOW_HOME_STRETCH[i][1] === col)
+                return { type: "home-yellow", homeStretchIndex: i, homeStretchColor: "yellow" };
         }
 
         return { type: "empty" };
@@ -585,9 +604,9 @@ export default function LudoPage() {
                                 if (cell.type === "center") {
                                     let centerClass = styles.centerDefault;
                                     if (row === 6 && col === 7) centerClass = styles.centerGreen;
-                                    if (row === 8 && col === 7) centerClass = styles.centerYellow;
+                                    if (row === 8 && col === 7) centerClass = styles.centerBlueC;
                                     if (row === 7 && col === 6) centerClass = styles.centerRed;
-                                    if (row === 7 && col === 8) centerClass = styles.centerBlueC;
+                                    if (row === 7 && col === 8) centerClass = styles.centerYellow;
                                     if (row === 7 && col === 7) centerClass = styles.centerHome;
                                     return (
                                         <div key={key} className={`${styles.cell} ${centerClass}`}>
@@ -615,8 +634,14 @@ export default function LudoPage() {
                                     );
                                 }
 
-                                if (cell.type === "home-red" || cell.type === "home-blue") {
-                                    const stretchClass = cell.type === "home-red" ? styles.homeStretchRed : styles.homeStretchBlue;
+                                if (cell.type === "home-red" || cell.type === "home-blue" || cell.type === "home-green" || cell.type === "home-yellow") {
+                                    const stretchClasses: Record<string, string> = {
+                                        "home-red": styles.homeStretchRed,
+                                        "home-blue": styles.homeStretchBlue,
+                                        "home-green": styles.homeStretchGreen,
+                                        "home-yellow": styles.homeStretchYellow,
+                                    };
+                                    const stretchClass = stretchClasses[cell.type] || "";
                                     return (
                                         <div key={key} className={`${styles.cell} ${stretchClass}`}>
                                             {tokenInfo && (
