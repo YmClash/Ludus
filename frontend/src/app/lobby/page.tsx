@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import styles from "./page.module.css";
-import { createGame, listGames, joinGame, type GameMetadata, type CreateGameRequest } from "@/lib/api";
+import { createGame, listGames, joinGame, getUserInfo, type GameMetadata, type CreateGameRequest } from "@/lib/api";
 import { usePlayerId } from "@/lib/usePlayerId";
 
 export default function LobbyPage() {
@@ -12,6 +12,7 @@ export default function LobbyPage() {
     const [error, setError] = useState<string | null>(null);
     const [showCreate, setShowCreate] = useState(false);
     const [creating, setCreating] = useState(false);
+    const [playerNames, setPlayerNames] = useState<Record<string, string>>({});
 
     // Create game form state
     const [gameType, setGameType] = useState<"Chess" | "Checkers" | "Ludo">("Chess");
@@ -36,6 +37,28 @@ export default function LobbyPage() {
         const interval = setInterval(fetchGames, 10000); // Refresh every 10s
         return () => clearInterval(interval);
     }, [fetchGames]);
+
+    // Resolve player UUIDs to usernames
+    useEffect(() => {
+        const ids = new Set<string>();
+        for (const g of games) {
+            if (g.player_white && !playerNames[g.player_white]) ids.add(g.player_white);
+            if (g.player_black && !playerNames[g.player_black]) ids.add(g.player_black);
+        }
+        if (ids.size === 0) return;
+        (async () => {
+            const newNames: Record<string, string> = {};
+            for (const id of ids) {
+                try {
+                    const info = await getUserInfo(id);
+                    newNames[id] = info.username;
+                } catch {
+                    newNames[id] = id.slice(0, 8) + "...";
+                }
+            }
+            setPlayerNames(prev => ({ ...prev, ...newNames }));
+        })();
+    }, [games]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleCreate = async () => {
         if (!playerId) return;
@@ -196,8 +219,10 @@ export default function LobbyPage() {
                                 </span>
                                 <span className={styles.mode}>{game.duel_mode}</span>
                                 <span>
-                                    {game.player_white.slice(0, 8)}...
-                                    {game.player_black ? ` vs ${game.player_black.slice(0, 8)}...` : " vs ???"}
+                                    {playerNames[game.player_white] || game.player_white.slice(0, 8) + "..."}
+                                    {game.player_black
+                                        ? ` vs ${playerNames[game.player_black] || game.player_black.slice(0, 8) + "..."}`
+                                        : " vs ???"}
                                 </span>
                                 <span className={styles.stake}>{game.stake.amount} 🪙</span>
                                 <span>{statusBadge(game.status)}</span>

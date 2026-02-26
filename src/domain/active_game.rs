@@ -36,6 +36,7 @@ pub struct MoveOutcome {
     pub turn: String,
     pub legal_moves: Vec<String>,
     pub move_history: Vec<String>,
+    pub board: Vec<Vec<String>>,
 }
 
 impl ActiveGame {
@@ -89,6 +90,94 @@ impl ActiveGame {
                 g.turn() == crate::domain::rules::checkers::board::CheckersColor::Red
             }
             ActiveGame::Ludo(g) => g.current_player == 0,
+        }
+    }
+
+    /// Serialize the board as a 2D array of piece strings.
+    /// For chess: "wK", "bP", etc. Empty = ""
+    /// For checkers: "r", "b", "R" (kinged red), "B" (kinged black), "" empty
+    /// For ludo: returns empty (board not grid-based)
+    pub fn board_json(&self) -> Vec<Vec<String>> {
+        match self {
+            ActiveGame::Chess(g) => {
+                let mut rows = Vec::with_capacity(8);
+                for row in 0..8usize {
+                    let mut cols = Vec::with_capacity(8);
+                    for col in 0..8usize {
+                        let s = match g.board.squares[row][col] {
+                            Some(piece) => {
+                                let color_char = match piece.color {
+                                    Color::White => "w",
+                                    Color::Black => "b",
+                                };
+                                let type_char = match piece.piece_type {
+                                    crate::domain::rules::chess::board::PieceType::King => "K",
+                                    crate::domain::rules::chess::board::PieceType::Queen => "Q",
+                                    crate::domain::rules::chess::board::PieceType::Rook => "R",
+                                    crate::domain::rules::chess::board::PieceType::Bishop => "B",
+                                    crate::domain::rules::chess::board::PieceType::Knight => "N",
+                                    crate::domain::rules::chess::board::PieceType::Pawn => "P",
+                                };
+                                format!("{}{}", color_char, type_char)
+                            }
+                            None => String::new(),
+                        };
+                        cols.push(s);
+                    }
+                    rows.push(cols);
+                }
+                rows
+            }
+            ActiveGame::Checkers(g) => {
+                let mut rows = Vec::with_capacity(8);
+                for row in 0..8usize {
+                    let mut cols = Vec::with_capacity(8);
+                    for col in 0..8usize {
+                        let s = match g.board.squares[row][col] {
+                            Some(piece) => {
+                                use crate::domain::rules::checkers::board::CheckersColor;
+                                let is_king = piece.is_king;
+                                match (piece.color, is_king) {
+                                    (CheckersColor::Red, false) => "r".to_string(),
+                                    (CheckersColor::Red, true) => "R".to_string(),
+                                    (CheckersColor::Black, false) => "b".to_string(),
+                                    (CheckersColor::Black, true) => "B".to_string(),
+                                }
+                            }
+                            None => String::new(),
+                        };
+                        cols.push(s);
+                    }
+                    rows.push(cols);
+                }
+                rows
+            }
+            ActiveGame::Ludo(g) => {
+                // Row 0: Red's 4 token positions
+                // Row 1: Blue's 4 token positions
+                // Row 2: [current_player, last_dice_roll]
+                use crate::domain::rules::ludo::board::TokenPosition;
+                let mut rows = Vec::with_capacity(3);
+                for player in &g.players {
+                    let tokens: Vec<String> = player
+                        .tokens
+                        .iter()
+                        .map(|t| match t {
+                            TokenPosition::Yard => "Yard".to_string(),
+                            TokenPosition::Track(pos) => format!("T{}", pos),
+                            TokenPosition::HomeStretch(pos) => format!("H{}", pos),
+                            TokenPosition::Home => "Home".to_string(),
+                        })
+                        .collect();
+                    rows.push(tokens);
+                }
+                // Extra info row
+                rows.push(vec![
+                    g.current_player.to_string(),
+                    g.last_dice_roll.map_or("0".to_string(), |d| d.to_string()),
+                ]);
+                rows
+            }
         }
     }
 
@@ -156,6 +245,7 @@ impl ActiveGame {
             turn: self.turn_display(),
             legal_moves: self.legal_moves_strings(),
             move_history: self.move_history(),
+            board: self.board_json(),
         }
     }
 }

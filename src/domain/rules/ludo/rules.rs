@@ -36,15 +36,18 @@ impl LudoGame {
         self.players[self.current_player].color
     }
 
-    /// Roll the dice (server-side deterministic for fairness).
-    /// In a real server, this would use a cryptographic RNG.
+    /// Roll the dice using proper randomness.
     pub fn roll_dice(&mut self) -> u8 {
         use std::time::{SystemTime, UNIX_EPOCH};
-        let seed = SystemTime::now()
+        /*let seed = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .subsec_nanos();
         let roll = (seed % 6) as u8 + 1;
+        */
+
+        use rand::Rng;
+        let roll = rand::thread_rng().gen_range(1..=6);
         self.last_dice_roll = Some(roll);
         roll
     }

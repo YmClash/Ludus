@@ -32,7 +32,13 @@ export interface ClientGetStateMessage {
 export type ClientMessage =
     | ClientMoveMessage
     | ClientResignMessage
-    | ClientGetStateMessage;
+    | ClientGetStateMessage
+    | ClientRollDiceMessage;
+
+export interface ClientRollDiceMessage {
+    type: "RollDice";
+    player_id: string;
+}
 
 /** Message from server → client */
 export interface ServerGameState {
@@ -41,6 +47,7 @@ export interface ServerGameState {
     status: string;
     legal_moves: string[];
     move_history: string[];
+    board: string[][];
 }
 
 export interface ServerMoveAccepted {
@@ -64,11 +71,18 @@ export interface ServerError {
     message: string;
 }
 
+export interface ServerDiceRolled {
+    type: "DiceRolled";
+    value: number;
+    legal_moves: string[];
+}
+
 export type ServerMessage =
     | ServerGameState
     | ServerMoveAccepted
     | ServerMoveRejected
     | ServerGameOver
+    | ServerDiceRolled
     | ServerError;
 
 // ─── Connection State ────────────────────────────────
@@ -97,59 +111,83 @@ export function useGameWebSocket({
     const [status, setStatus] = useState<ConnectionStatus>("disconnected");
     const [lastMessage, setLastMessage] = useState<ServerMessage | null>(null);
 
+    // Use refs for callbacks to avoid reconnection loops
+    const onMessageRef = useRef(onMessage);
+    const onConnectRef = useRef(onConnect);
+    const onDisconnectRef = useRef(onDisconnect);
+
+    // Keep refs up to date
+    useEffect(() => { onMessageRef.current = onMessage; }, [onMessage]);
+    useEffect(() => { onConnectRef.current = onConnect; }, [onConnect]);
+    useEffect(() => { onDisconnectRef.current = onDisconnect; }, [onDisconnect]);
+
     const connect = useCallback(() => {
         if (wsRef.current?.readyState === WebSocket.OPEN) return;
+        // Close any existing connection
+        if (wsRef.current) {
+            wsRef.current.close();
+            wsRef.current = null;
+        }
 
         setStatus("connecting");
-        const ws = new WebSocket(`${WS_URL}/ws/game/${gameId}`);
+        const url = `${WS_URL}/ws/game/${gameId}`;
+        console.log("[WS] Connecting to:", url);
+        const ws = new WebSocket(url);
 
         ws.onopen = () => {
+            console.log("[WS] Connected!");
             setStatus("connected");
-            onConnect?.();
+            onConnectRef.current?.();
         };
 
         ws.onmessage = (event) => {
             try {
                 const msg: ServerMessage = JSON.parse(event.data);
+                console.log("[WS] Received:", msg.type, msg);
                 setLastMessage(msg);
-                onMessage?.(msg);
+                onMessageRef.current?.(msg);
             } catch (e) {
-                console.error("Failed to parse WS message:", e);
+                console.error("[WS] Failed to parse message:", e, event.data);
             }
         };
 
-        ws.onclose = () => {
+        ws.onclose = (event) => {
+            console.log("[WS] Disconnected, code:", event.code, "reason:", event.reason);
             setStatus("disconnected");
-            onDisconnect?.();
+            onDisconnectRef.current?.();
 
-            if (autoReconnect) {
+            if (autoReconnect && event.code !== 1000) {
+                console.log("[WS] Will reconnect in 3s...");
                 reconnectTimeoutRef.current = setTimeout(() => {
                     connect();
                 }, 3000);
             }
         };
 
-        ws.onerror = () => {
+        ws.onerror = (event) => {
+            console.error("[WS] Error:", event);
             setStatus("error");
         };
 
         wsRef.current = ws;
-    }, [gameId, onMessage, onConnect, onDisconnect, autoReconnect]);
+    }, [gameId, autoReconnect]); // Only depends on gameId, not callbacks!
 
     const disconnect = useCallback(() => {
         if (reconnectTimeoutRef.current) {
             clearTimeout(reconnectTimeoutRef.current);
         }
-        wsRef.current?.close();
+        wsRef.current?.close(1000, "User disconnect");
         wsRef.current = null;
         setStatus("disconnected");
     }, []);
 
     const sendMessage = useCallback((msg: ClientMessage) => {
         if (wsRef.current?.readyState === WebSocket.OPEN) {
-            wsRef.current.send(JSON.stringify(msg));
+            const json = JSON.stringify(msg);
+            console.log("[WS] Sending:", msg.type, json);
+            wsRef.current.send(json);
         } else {
-            console.warn("WebSocket not connected, cannot send:", msg);
+            console.warn("[WS] Not connected, cannot send:", msg);
         }
     }, []);
 
@@ -177,6 +215,13 @@ export function useGameWebSocket({
         sendMessage({ type: "GetState" });
     }, [sendMessage]);
 
+    const sendRollDice = useCallback(
+        (playerId: string) => {
+            sendMessage({ type: "RollDice", player_id: playerId });
+        },
+        [sendMessage]
+    );
+
     // Cleanup on unmount
     useEffect(() => {
         return () => {
@@ -193,5 +238,6 @@ export function useGameWebSocket({
         sendMove,
         sendResign,
         requestState,
+        sendRollDice,
     };
 }

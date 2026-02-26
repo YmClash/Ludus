@@ -19,6 +19,8 @@ pub fn create_router(state: AppState) -> Router {
         .route("/api/auth/me", get(auth_handler::me))
         // Leaderboard
         .route("/api/leaderboard", get(auth_handler::leaderboard))
+        // User lookup
+        .route("/api/users/{id}", get(auth_handler::get_user))
         // Game REST API
         .route("/api/games", post(game_handler::create_game))
         .route("/api/games", get(game_handler::list_games))

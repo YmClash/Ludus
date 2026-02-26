@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import styles from "./page.module.css";
 import { usePlayerId } from "@/lib/usePlayerId";
 import { useGameWebSocket, type ServerMessage } from "@/lib/useWebSocket";
-import { createGame } from "@/lib/api";
+import { createGame, getGame, getUserInfo } from "@/lib/api";
 
 // ─── Chess Types ─────────────────────────────────────
 type PieceType = "K" | "Q" | "R" | "B" | "N" | "P";
@@ -52,6 +52,27 @@ function parseUCI(uci: string): { from: string; to: string; promotion?: string }
     };
 }
 
+// Parse server board (2D array of strings like "wK", "bP", "") into frontend Board
+const PIECE_MAP: Record<string, PieceType> = {
+    K: "K", Q: "Q", R: "R", B: "B", N: "N", P: "P",
+};
+function parseServerBoard(serverBoard: string[][]): Board {
+    const board: Board = Array.from({ length: 8 }, () => Array(8).fill(null));
+    for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+            const cell = serverBoard[row]?.[col];
+            if (cell && cell.length === 2) {
+                const color: PieceColor = cell[0] === "w" ? "white" : "black";
+                const pieceType = PIECE_MAP[cell[1]];
+                if (pieceType) {
+                    board[row][col] = { type: pieceType, color };
+                }
+            }
+        }
+    }
+    return board;
+}
+
 // ─── Component ───────────────────────────────────────
 export default function ChessPage() {
     const searchParams = useSearchParams();
@@ -70,24 +91,52 @@ export default function ChessPage() {
     const [lastMove, setLastMove] = useState<{ from: [number, number]; to: [number, number] } | null>(null);
     const [wsMessage, setWsMessage] = useState<string>("");
     const [isOnline, setIsOnline] = useState(false);
+    const [whitePlayer, setWhitePlayer] = useState<{ name: string; elo: number }>({ name: "Joueur Blanc", elo: 1200 });
+    const [blackPlayer, setBlackPlayer] = useState<{ name: string; elo: number }>({ name: "Joueur Noir", elo: 1200 });
+
+    // Fetch player names when game is loaded
+    useEffect(() => {
+        if (!gameId) return;
+        (async () => {
+            try {
+                const game = await getGame(gameId);
+                if (game.player_white) {
+                    const info = await getUserInfo(game.player_white);
+                    setWhitePlayer({ name: info.username, elo: info.elo_rating });
+                }
+                if (game.player_black) {
+                    const info = await getUserInfo(game.player_black);
+                    setBlackPlayer({ name: info.username, elo: info.elo_rating });
+                }
+            } catch { /* ignore — names will stay default */ }
+        })();
+    }, [gameId]);
 
     // WebSocket message handler
     const handleWsMessage = useCallback((msg: ServerMessage) => {
+        console.log("[Chess] WS message:", msg.type, msg);
         switch (msg.type) {
             case "GameState":
                 setTurn(msg.turn.toLowerCase() === "white" ? "white" : "black");
                 setGameStatus(msg.status);
                 setLegalMoves(msg.legal_moves);
                 setMoveHistory(msg.move_history);
+                // Sync board from server
+                if (msg.board && msg.board.length === 8) {
+                    console.log("[Chess] Updating board from server", msg.board[0]);
+                    setBoard(parseServerBoard(msg.board));
+                }
                 setWsMessage(`Tour: ${msg.turn} | ${msg.legal_moves.length} coups légaux`);
                 break;
 
             case "MoveAccepted":
+                console.log("[Chess] Move accepted:", msg.notation);
                 setWsMessage(`✅ Coup accepté: ${msg.notation}`);
                 setGameStatus(msg.status);
                 break;
 
             case "MoveRejected":
+                console.log("[Chess] Move rejected:", msg.reason);
                 setWsMessage(`❌ Coup rejeté: ${msg.reason}`);
                 break;
 
@@ -97,6 +146,7 @@ export default function ChessPage() {
                 break;
 
             case "Error":
+                console.warn("[Chess] WS Error:", msg.message);
                 setWsMessage(`⚠️ ${msg.message}`);
                 break;
         }
@@ -175,7 +225,7 @@ export default function ChessPage() {
                             promotion = "q"; // Auto-promote to queen for now
                         }
                         sendMove(playerId, fromAlg, toAlg, promotion);
-                        requestState(); // Request updated state after move
+                        console.log("[Chess] Sent move:", fromAlg, "->", toAlg, "promo:", promotion);
                     } else {
                         // Offline mode — local move
                         const newBoard = board.map((r) => [...r]);
@@ -278,8 +328,8 @@ export default function ChessPage() {
                     <div className={styles.playerCard}>
                         <div className={styles.playerAvatar}>♚</div>
                         <div>
-                            <div className={styles.playerName}>Joueur Noir</div>
-                            <div className={styles.playerElo}>ELO: 1500</div>
+                            <div className={styles.playerName}>{blackPlayer.name}</div>
+                            <div className={styles.playerElo}>ELO: {blackPlayer.elo}</div>
                         </div>
                         {turn === "black" && <div className={styles.turnIndicator} />}
                     </div>
@@ -301,8 +351,8 @@ export default function ChessPage() {
                     <div className={styles.playerCard}>
                         <div className={styles.playerAvatar}>♔</div>
                         <div>
-                            <div className={styles.playerName}>Joueur Blanc</div>
-                            <div className={styles.playerElo}>ELO: 1500</div>
+                            <div className={styles.playerName}>{whitePlayer.name}</div>
+                            <div className={styles.playerElo}>ELO: {whitePlayer.elo}</div>
                         </div>
                         {turn === "white" && <div className={styles.turnIndicator} />}
                     </div>

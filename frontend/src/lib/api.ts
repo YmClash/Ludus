@@ -211,3 +211,8 @@ export async function getProfile(token: string): Promise<ProfileResponse> {
 export async function getLeaderboard(): Promise<ProfileResponse[]> {
     return request<ProfileResponse[]>("/api/leaderboard");
 }
+
+/** Get public user info (name, ELO) */
+export async function getUserInfo(userId: string): Promise<{ id: string; username: string; elo_rating: number }> {
+    return request(`/api/users/${userId}`);
+}

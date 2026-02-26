@@ -69,6 +69,7 @@ impl ProcessMove {
             turn: active_game.turn_display(),
             legal_moves: active_game.legal_moves_strings(),
             move_history: active_game.move_history(),
+            board: active_game.board_json(),
         };
 
         // Update cache with new game state

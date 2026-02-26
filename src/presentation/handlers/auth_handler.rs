@@ -414,3 +414,51 @@ fn generate_token(player: &Player) -> Result<String, jsonwebtoken::errors::Error
         &EncodingKey::from_secret(secret.as_bytes()),
     )
 }
+
+/// GET /api/users/:id — Public user info (name, ELO).
+pub async fn get_user(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<uuid::Uuid>,
+) -> impl IntoResponse {
+    let user_repo = match &state.user_repo {
+        Some(repo) => repo,
+        None => {
+            // Fallback: return the UUID as the name
+            return (
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "id": id.to_string(),
+                    "username": id.to_string().chars().take(8).collect::<String>() + "...",
+                    "elo_rating": 1200
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    match user_repo.find_by_id(&id).await {
+        Ok(Some(player)) => {
+            let win_rate = player.win_rate();
+            (
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "id": player.id,
+                    "username": player.username,
+                    "elo_rating": player.elo_rating,
+                    "games_played": player.games_played,
+                    "win_rate": win_rate
+                })),
+            )
+                .into_response()
+        }
+        _ => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "id": id.to_string(),
+                "username": id.to_string().chars().take(8).collect::<String>() + "...",
+                "elo_rating": 1200
+            })),
+        )
+            .into_response(),
+    }
+}

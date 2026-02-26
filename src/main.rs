@@ -11,6 +11,7 @@ use ludus::infrastructure::persistence::pg_game_repo::PgGameRepo;
 use ludus::infrastructure::persistence::pg_user_repo::PgUserRepo;
 use ludus::presentation::routes::create_router;
 use ludus::presentation::state::AppState;
+use ludus::presentation::ws::sessions::GameSessions;
 
 use tower_http::cors::{Any, CorsLayer};
 use tracing_subscriber::EnvFilter;
@@ -98,6 +99,7 @@ async fn main() {
         game_repo,
         game_cache,
         user_repo,
+        sessions: GameSessions::new(),
     };
 
     // CORS layer

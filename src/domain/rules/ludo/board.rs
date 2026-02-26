@@ -25,12 +25,13 @@ impl LudoColor {
 
     /// Starting position on the shared track (0-51).
     /// Each player enters at a different point on the 52-square track.
+    /// Clockwise order: Red(0) → Green(13) → Yellow(26) → Blue(39)
     pub fn start_position(&self) -> u8 {
         match self {
             LudoColor::Red => 0,
-            LudoColor::Blue => 13,
-            LudoColor::Green => 26,
-            LudoColor::Yellow => 39,
+            LudoColor::Blue => 39,
+            LudoColor::Green => 13,
+            LudoColor::Yellow => 26,
         }
     }
 
@@ -39,9 +40,9 @@ impl LudoColor {
     pub fn home_entry(&self) -> u8 {
         match self {
             LudoColor::Red => 50,
-            LudoColor::Blue => 11,
-            LudoColor::Green => 24,
-            LudoColor::Yellow => 37,
+            LudoColor::Blue => 37,
+            LudoColor::Green => 11,
+            LudoColor::Yellow => 24,
         }
     }
 }

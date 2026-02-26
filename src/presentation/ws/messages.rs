@@ -15,10 +15,12 @@ pub enum ClientMessage {
     Resign { player_id: String },
     /// Request current game state.
     GetState,
+    /// Request dice roll (Ludo only).
+    RollDice { player_id: String },
 }
 
 /// WebSocket message from server to client.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 #[serde(tag = "type")]
 pub enum ServerMessage {
     /// Full game state update.
@@ -27,6 +29,7 @@ pub enum ServerMessage {
         status: String,
         legal_moves: Vec<String>,
         move_history: Vec<String>,
+        board: Vec<Vec<String>>,
     },
     /// A move was accepted.
     MoveAccepted { notation: String, status: String },
@@ -34,6 +37,8 @@ pub enum ServerMessage {
     MoveRejected { reason: String },
     /// The game has ended.
     GameOver { status: String },
+    /// Dice was rolled (Ludo).
+    DiceRolled { value: u8, legal_moves: Vec<String> },
     /// An error occurred.
     Error { message: String },
 }
