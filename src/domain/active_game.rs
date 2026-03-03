@@ -206,19 +206,27 @@ impl ActiveGame {
                 g.make_move(&chess_move).map_err(|e| e.to_string())
             }
             ActiveGame::Checkers(g) => {
-                // Parse "from-to" or "from×to" notation
-                if let Some(cm) = CheckersMove::from_notation(&format!("{}-{}", mv.from, mv.to)) {
-                    g.make_move(&cm).map_err(|e| e.to_string())
-                } else {
-                    let from = CheckersSquare::from_notation(&mv.from)
-                        .ok_or_else(|| format!("Invalid from: {}", mv.from))?;
-                    let to = CheckersSquare::from_notation(&mv.to)
-                        .ok_or_else(|| format!("Invalid to: {}", mv.to))?;
-                    let cm = CheckersMove {
-                        path: vec![from, to],
-                    };
-                    g.make_move(&cm).map_err(|e| e.to_string())
+                let from = CheckersSquare::from_notation(&mv.from)
+                    .ok_or_else(|| format!("Invalid from: {}", mv.from))?;
+                let to = CheckersSquare::from_notation(&mv.to)
+                    .ok_or_else(|| format!("Invalid to: {}", mv.to))?;
+
+                // First, search legal moves for a jump that starts at `from` and ends at `to`.
+                // This correctly handles captures (including multi-jump and king captures),
+                // since the frontend only sends from+to but the engine needs the full path.
+                let legal = g.legal_moves();
+                if let Some(jump_move) = legal
+                    .iter()
+                    .find(|m| m.is_jump() && m.from() == from && m.to() == to)
+                {
+                    return g.make_move(jump_move).map_err(|e| e.to_string());
                 }
+
+                // Otherwise try as a simple move
+                let cm = CheckersMove {
+                    path: vec![from, to],
+                };
+                g.make_move(&cm).map_err(|e| e.to_string())
             }
             ActiveGame::Ludo(g) => {
                 // "from" = dice value, "to" = token index

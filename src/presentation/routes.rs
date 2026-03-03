@@ -1,9 +1,10 @@
 use axum::{
-    routing::{get, post},
+    routing::{delete, get, post},
     Router,
 };
 
 use super::handlers::auth_handler;
+use super::handlers::bot_handler;
 use super::handlers::game_handler;
 use super::state::AppState;
 use super::ws::handler as ws_handler;
@@ -34,6 +35,10 @@ pub fn create_router(state: AppState) -> Router {
         )
         // WebSocket
         .route("/ws/game/{id}", get(ws_handler::ws_upgrade))
+        // Bot sandbox
+        .route("/api/bots/upload", post(bot_handler::upload_bot))
+        .route("/api/bots/me", get(bot_handler::get_my_bot))
+        .route("/api/bots/me", delete(bot_handler::delete_my_bot))
         .with_state(state)
 }
 

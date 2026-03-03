@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import styles from "./page.module.css";
 import { usePlayerId } from "@/lib/usePlayerId";
 import { useGameWebSocket, type ServerMessage } from "@/lib/useWebSocket";
+import ConnectionBanner from "@/components/ConnectionBanner";
 import { createGame, getGame, getUserInfo } from "@/lib/api";
 
 // ─── Ludo Types ──────────────────────────────────────
@@ -206,7 +207,7 @@ export default function LudoPage() {
         }
     }, [currentPlayer]);
 
-    const { status: connStatus, connect, sendMove, sendResign, sendRollDice } = useGameWebSocket({
+    const { status: connStatus, connect, sendMove, sendResign, sendRollDice, reconnectAttempt, maxReconnectAttempts } = useGameWebSocket({
         gameId: gameId || "offline",
         onMessage: handleWsMessage,
         onConnect: () => {
@@ -438,6 +439,12 @@ export default function LudoPage() {
 
     return (
         <div className={styles.page}>
+            <ConnectionBanner
+                status={connStatus}
+                reconnectAttempt={reconnectAttempt}
+                maxAttempts={maxReconnectAttempts}
+                onManualRetry={connect}
+            />
             <div className={styles.gameLayout}>
                 {/* Sidebar */}
                 <aside className={styles.sidebar}>

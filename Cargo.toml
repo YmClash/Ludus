@@ -32,6 +32,9 @@ dotenvy = "0.15"
 thiserror = "2"
 async-trait = "0.1"
 
+# WASM sandbox (bot execution)
+wasmtime = { version = "27", features = ["async"] }
+
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

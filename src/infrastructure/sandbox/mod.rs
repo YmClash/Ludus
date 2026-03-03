@@ -1,2 +1,3 @@
-// Placeholder for bot isolation (Docker/WASM sandbox).
-// Will be implemented in a future phase.
+pub mod wasm;
+
+pub use wasm::WasmSandbox;

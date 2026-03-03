@@ -46,6 +46,11 @@ export function Navbar() {
                     <Link href="/leaderboard" className={styles.link}>
                         🏆 Classement
                     </Link>
+                    {user && (
+                        <Link href="/profile" className={styles.link}>
+                            🤖 Mon Bot
+                        </Link>
+                    )}
                 </div>
 
                 <div className={styles.actions}>

@@ -29,6 +29,19 @@ impl ChessGame {
         }
     }
 
+    /// Create a game from an arbitrary board (for engine/test use).
+    pub fn from_board(board: Board) -> Self {
+        let hash = simple_position_hash(&board);
+        let mut game = Self {
+            board,
+            status: GameStatus::InProgress,
+            move_history: Vec::new(),
+            positions: vec![hash],
+        };
+        game.update_status();
+        game
+    }
+
     /// Get the current turn color.
     pub fn turn(&self) -> Color {
         self.board.turn

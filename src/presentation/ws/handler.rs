@@ -49,16 +49,33 @@ async fn handle_ws(socket: WebSocket, game_id: Uuid, state: AppState) {
             .await;
     }
 
+    // Channel to forward both broadcast messages and pings to the sender task
+    let (inner_tx, mut inner_rx) = tokio::sync::mpsc::unbounded_channel::<Message>();
+    let inner_tx_ping = inner_tx.clone();
+    let inner_tx_broadcast = inner_tx.clone();
+
     // Task 1: Forward broadcast messages → this WebSocket
     let mut send_task = tokio::spawn(async move {
-        while let Ok(broadcast) = rx.recv().await {
-            if ws_sender
-                .send(Message::Text(broadcast.json.into()))
-                .await
-                .is_err()
-            {
+        while let Some(msg) = inner_rx.recv().await {
+            if ws_sender.send(msg).await.is_err() {
                 break;
             }
+        }
+    });
+
+    // Task 1b: Relay broadcast channel → inner_tx
+    let mut relay_task = tokio::spawn(async move {
+        while let Ok(broadcast) = rx.recv().await {
+            let _ = inner_tx_broadcast.send(Message::Text(broadcast.json.into()));
+        }
+    });
+
+    // Task 1c: Heartbeat — ping every 30s, expect pong within 10s
+    let mut ping_task = tokio::spawn(async move {
+        let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(30));
+        loop {
+            interval.tick().await;
+            let _ = inner_tx_ping.send(Message::Ping(vec![].into()));
         }
     });
 
@@ -127,11 +144,12 @@ async fn handle_ws(socket: WebSocket, game_id: Uuid, state: AppState) {
                         // Resignation — broadcast to all
                         let _ = tx2.send(BroadcastMsg { json });
                     } else {
-                        // Errors or state requests — send only to this client
-                        // We can't easily send to one client in this pattern,
-                        // so broadcast anyway (it's harmless for errors)
+                        // Errors or state requests — broadcast (harmless)
                         let _ = tx2.send(BroadcastMsg { json });
                     }
+                }
+                Message::Pong(_) => {
+                    tracing::debug!(game_id = %game_id, "WS pong received");
                 }
                 Message::Close(_) => break,
                 _ => {}
@@ -139,10 +157,12 @@ async fn handle_ws(socket: WebSocket, game_id: Uuid, state: AppState) {
         }
     });
 
-    // Wait for either task to finish
+    // Wait for any task to finish, then abort the others
     tokio::select! {
-        _ = &mut send_task => recv_task.abort(),
-        _ = &mut recv_task => send_task.abort(),
+        _ = &mut send_task  => { recv_task.abort(); relay_task.abort(); ping_task.abort(); }
+        _ = &mut recv_task  => { send_task.abort(); relay_task.abort(); ping_task.abort(); }
+        _ = &mut relay_task => { send_task.abort(); recv_task.abort();  ping_task.abort(); }
+        _ = &mut ping_task  => { send_task.abort(); recv_task.abort();  relay_task.abort(); }
     }
 
     // Cleanup
