@@ -10,10 +10,13 @@ use uuid::Uuid;
 
 use crate::application::use_cases::process_move::ProcessMove;
 use crate::domain::active_game::GenericMove;
+use crate::shared::types::{DuelMode, GameStatus};
 
 use super::messages::{ClientMessage, ServerMessage};
 use super::sessions::BroadcastMsg;
 use crate::presentation::state::AppState;
+
+const BOT_DIR: &str = "data/bots";
 
 /// WebSocket upgrade handler — GET /ws/game/:id
 pub async fn ws_upgrade(
@@ -47,6 +50,28 @@ async fn handle_ws(socket: WebSocket, game_id: Uuid, state: AppState) {
         let _ = ws_sender
             .send(Message::Text(serde_json::to_string(&msg).unwrap().into()))
             .await;
+
+        // Bootstrap BotVsBot: if the game is InProgress and mode is BotVsBot,
+        // start a dedicated tokio task that plays both bots in a loop.
+        if active_game.status() == GameStatus::InProgress {
+            if let Ok(Some(game)) = state.game_repo.find_by_id(&game_id).await {
+                if game.duel_mode == DuelMode::BotVsBot {
+                    let state_loop = state.clone();
+                    let tx_loop = tx.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
+                        loop {
+                            let played =
+                                try_bot_move(game_id, state_loop.clone(), tx_loop.clone()).await;
+                            if !played {
+                                break;
+                            }
+                            tokio::time::sleep(tokio::time::Duration::from_millis(600)).await;
+                        }
+                    });
+                }
+            }
+        }
     }
 
     // Channel to forward both broadcast messages and pings to the sender task
@@ -54,7 +79,7 @@ async fn handle_ws(socket: WebSocket, game_id: Uuid, state: AppState) {
     let inner_tx_ping = inner_tx.clone();
     let inner_tx_broadcast = inner_tx.clone();
 
-    // Task 1: Forward broadcast messages → this WebSocket
+    // Task 1a: Forward inner_rx → WebSocket sender
     let mut send_task = tokio::spawn(async move {
         while let Some(msg) = inner_rx.recv().await {
             if ws_sender.send(msg).await.is_err() {
@@ -70,7 +95,7 @@ async fn handle_ws(socket: WebSocket, game_id: Uuid, state: AppState) {
         }
     });
 
-    // Task 1c: Heartbeat — ping every 30s, expect pong within 10s
+    // Task 1c: Heartbeat — ping every 30s
     let mut ping_task = tokio::spawn(async move {
         let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(30));
         loop {
@@ -120,6 +145,14 @@ async fn handle_ws(socket: WebSocket, game_id: Uuid, state: AppState) {
                             };
                             let _ = tx2.send(BroadcastMsg {
                                 json: serde_json::to_string(&game_over).unwrap(),
+                            });
+                        } else {
+                            // 🤖 HumanVsBot: trigger a single bot move for the next player
+                            let state_bot = state2.clone();
+                            let tx_bot = tx2.clone();
+                            tokio::spawn(async move {
+                                tokio::time::sleep(tokio::time::Duration::from_millis(400)).await;
+                                try_bot_move(game_id, state_bot, tx_bot).await;
                             });
                         }
                     } else if let ServerMessage::DiceRolled { .. } = response {
@@ -261,7 +294,6 @@ async fn handle_client_message(text: &str, game_id: Uuid, state: &AppState) -> S
         },
 
         ClientMessage::RollDice { player_id } => {
-            // Parse player UUID
             let player_uuid = match Uuid::parse_str(&player_id) {
                 Ok(id) => id,
                 Err(_) => {
@@ -271,12 +303,10 @@ async fn handle_client_message(text: &str, game_id: Uuid, state: &AppState) -> S
                 }
             };
 
-            // Roll dice for Ludo games
             match state.game_cache.get(&game_id).await {
                 Ok(Some(mut active_game)) => {
                     use crate::domain::active_game::ActiveGame;
                     if let ActiveGame::Ludo(ref mut ludo_game) = active_game {
-                        // Validate it's this player's turn
                         let game = match state.game_repo.find_by_id(&game_id).await {
                             Ok(Some(g)) => g,
                             _ => {
@@ -303,12 +333,10 @@ async fn handle_client_message(text: &str, game_id: Uuid, state: &AppState) -> S
                             .map(|m| m.to_notation())
                             .collect();
 
-                        // If no legal moves, skip turn
                         if legal_moves.is_empty() {
                             ludo_game.skip_turn();
                         }
 
-                        // Save updated game state back to cache
                         let _ = state.game_cache.store(&game_id, &active_game).await;
 
                         ServerMessage::DiceRolled {
@@ -325,6 +353,193 @@ async fn handle_client_message(text: &str, game_id: Uuid, state: &AppState) -> S
                     message: "Game not found".to_string(),
                 },
             }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Bot Auto-Play Engine
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Parse bot output into (from, to, promotion).
+/// All returned values are owned Strings — no non-Send borrow crosses an await.
+fn parse_bot_move(move_json: &str) -> Option<(String, String, Option<String>)> {
+    // Try JSON object: {"from":"e2","to":"e4"} or {"from":"e2","to":"e4","promotion":"q"}
+    if let Ok(obj) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(move_json) {
+        let from = obj
+            .get("from")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned)?;
+        let to = obj.get("to").and_then(|v| v.as_str()).map(str::to_owned)?;
+        let extra = obj
+            .get("promotion")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned);
+        return Some((from, to, extra));
+    }
+    // Try JSON-quoted UCI string: "\"e2e4\""
+    if let Ok(s) = serde_json::from_str::<String>(move_json) {
+        if s.len() >= 4 {
+            return Some((s[0..2].to_owned(), s[2..4].to_owned(), None));
+        }
+    }
+    // Try plain UCI text: e2e4
+    let t = move_json.trim();
+    if t.len() >= 4 {
+        Some((t[0..2].to_owned(), t[2..4].to_owned(), None))
+    } else {
+        None
+    }
+}
+
+/// Try to play a **single** bot move for the current player.
+///
+/// Returns `true` if a move was successfully played (BotVsBot caller should loop),
+/// `false` if the game is over, no bot file exists, or an error occurred.
+///
+/// **Send-safe**: all non-Send locals are dropped before every `.await` by using
+/// explicit scoped `{ ... }` blocks. The function takes owned (`AppState`, `Sender`)
+/// so it compiles cleanly with `tokio::spawn`.
+async fn try_bot_move(
+    game_id: Uuid,
+    state: AppState,
+    tx: tokio::sync::broadcast::Sender<BroadcastMsg>,
+) -> bool {
+    // ── 1. Game status + whose turn ──────────────────────────────────────────
+    // Scoped block: `g` (ActiveGame, not Send) is dropped before the next .await.
+    let (is_terminal, is_first_player) = {
+        match state.game_cache.get(&game_id).await {
+            Ok(Some(g)) => (g.status().is_terminal(), g.is_first_player_turn()),
+            _ => return false,
+        }
+    };
+    if is_terminal {
+        return false;
+    }
+
+    // ── 2. Current player UUID ───────────────────────────────────────────────
+    let current_player_id = {
+        match state.game_repo.find_by_id(&game_id).await {
+            Ok(Some(g)) => {
+                if is_first_player {
+                    g.player_white
+                } else {
+                    match g.player_black {
+                        Some(id) => id,
+                        None => return false,
+                    }
+                }
+            }
+            _ => return false,
+        }
+    };
+
+    // ── 3. Read bot WASM ─────────────────────────────────────────────────────
+    let wasm_path = std::path::PathBuf::from(BOT_DIR).join(format!("{}.wasm", current_player_id));
+    if !wasm_path.exists() {
+        // No bot for this player — human's turn, stop the loop
+        return false;
+    }
+    let wasm_bytes: Vec<u8> = match tokio::fs::read(&wasm_path).await {
+        Ok(b) => b,
+        Err(e) => {
+            tracing::warn!(player = %current_player_id, "Bot WASM read error: {}", e);
+            return false;
+        }
+    };
+
+    // ── 4. Build GameState JSON ──────────────────────────────────────────────
+    // Scoped block: `ag` and `snap` are dropped before the execute .await.
+    let state_json: String = {
+        let ag = match state.game_cache.get(&game_id).await {
+            Ok(Some(g)) => g,
+            _ => return false,
+        };
+        let snap = ag.snapshot();
+        serde_json::json!({
+            "turn": snap.turn,
+            "status": format!("{:?}", ag.status()),
+            "legal_moves": snap.legal_moves,
+            "move_history": snap.move_history,
+        })
+        .to_string()
+    };
+
+    // ── 5. Execute bot WASM ──────────────────────────────────────────────────
+    tracing::info!(game_id = %game_id, player = %current_player_id, "🤖 Executing bot");
+    let move_json: String = match state.bot_executor.execute(&wasm_bytes, &state_json).await {
+        Ok(j) => j,
+        Err(e) => {
+            tracing::warn!(game_id = %game_id, "Bot executor error: {}", e);
+            return false;
+        }
+    };
+
+    // ── 6. Parse move (pure sync — no .await) ───────────────────────────────
+    let (from, to, extra) = match parse_bot_move(&move_json) {
+        Some(m) => m,
+        None => {
+            tracing::warn!(game_id = %game_id, "Bot bad move output: {:?}", move_json);
+            return false;
+        }
+    };
+
+    // ── 7. Apply move ────────────────────────────────────────────────────────
+    let generic = GenericMove {
+        from: from.clone(),
+        to: to.clone(),
+        extra,
+    };
+    let use_case = ProcessMove::new(state.game_repo.clone(), state.game_cache.clone());
+    match use_case
+        .execute(&game_id, &current_player_id, &generic)
+        .await
+    {
+        Ok(outcome) => {
+            tracing::info!(
+                game_id = %game_id, player = %current_player_id,
+                "🤖 Bot played {} → {} ({})", from, to, outcome.notation
+            );
+            let terminal = outcome.status.is_terminal();
+            let status_str = format!("{:?}", outcome.status);
+
+            // Broadcast MoveAccepted
+            let _ = tx.send(BroadcastMsg {
+                json: serde_json::to_string(&ServerMessage::MoveAccepted {
+                    notation: outcome.notation,
+                    status: status_str.clone(),
+                })
+                .unwrap(),
+            });
+
+            // Broadcast updated GameState
+            if let Ok(Some(updated)) = state.game_cache.get(&game_id).await {
+                let snap = updated.snapshot();
+                let _ = tx.send(BroadcastMsg {
+                    json: serde_json::to_string(&ServerMessage::GameState {
+                        turn: snap.turn,
+                        status: format!("{:?}", updated.status()),
+                        legal_moves: snap.legal_moves,
+                        move_history: snap.move_history,
+                        board: snap.board,
+                    })
+                    .unwrap(),
+                });
+            }
+
+            // Broadcast GameOver if terminal
+            if terminal {
+                let _ = tx.send(BroadcastMsg {
+                    json: serde_json::to_string(&ServerMessage::GameOver { status: status_str })
+                        .unwrap(),
+                });
+                return false; // stop the BotVsBot loop
+            }
+            true // keep looping
+        }
+        Err(e) => {
+            tracing::warn!(game_id = %game_id, "Bot move rejected by engine: {}", e);
+            false
         }
     }
 }

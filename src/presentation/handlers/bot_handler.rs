@@ -210,7 +210,9 @@ fn extract_claims(headers: &HeaderMap, state: &AppState) -> Result<Claims, Strin
         .ok_or_else(|| "Authorization header must start with 'Bearer '".to_string())?;
 
     // Use the JWT secret from env (same as auth middleware)
-    let secret = std::env::var("JWT_SECRET").unwrap_or_else(|_| "ludus_default_secret".to_string());
+    //let secret = std::env::var("JWT_SECRET").unwrap_or_else(|_| "ludus_default_secret".to_string());
+    let secret = std::env::var("JWT_SECRET")
+        .unwrap_or_else(|_| "dev-secret-change-in-production".to_string());
 
     decode::<Claims>(
         token,
