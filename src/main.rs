@@ -108,6 +108,9 @@ async fn main() {
         user_repo,
         bot_executor,
         sessions: GameSessions::new(),
+        active_bot_games: std::sync::Arc::new(std::sync::Mutex::new(
+            std::collections::HashSet::new(),
+        )),
     };
 
     // CORS layer

@@ -9,7 +9,8 @@ use futures::{SinkExt, StreamExt};
 use uuid::Uuid;
 
 use crate::application::use_cases::process_move::ProcessMove;
-use crate::domain::active_game::GenericMove;
+use crate::domain::active_game::{GenericMove, MoveOutcome};
+
 use crate::shared::types::{DuelMode, GameStatus};
 
 use super::messages::{ClientMessage, ServerMessage};
@@ -51,24 +52,38 @@ async fn handle_ws(socket: WebSocket, game_id: Uuid, state: AppState) {
             .send(Message::Text(serde_json::to_string(&msg).unwrap().into()))
             .await;
 
-        // Bootstrap BotVsBot: if the game is InProgress and mode is BotVsBot,
-        // start a dedicated tokio task that plays both bots in a loop.
+        // Bootstrap BotVsBot: start ONE dedicated loop per game.
+        // Guard with active_bot_games to prevent duplicate loops on reconnect.
         if active_game.status() == GameStatus::InProgress {
             if let Ok(Some(game)) = state.game_repo.find_by_id(&game_id).await {
                 if game.duel_mode == DuelMode::BotVsBot {
-                    let state_loop = state.clone();
-                    let tx_loop = tx.clone();
-                    tokio::spawn(async move {
-                        tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
-                        loop {
-                            let played =
-                                try_bot_move(game_id, state_loop.clone(), tx_loop.clone()).await;
-                            if !played {
-                                break;
+                    // Atomic check-and-insert: only spawn if not already running
+                    let already_running = {
+                        let mut guard = state.active_bot_games.lock().unwrap();
+                        !guard.insert(game_id) // insert returns false if already present
+                    };
+                    if !already_running {
+                        let state_loop = state.clone();
+                        let tx_loop = tx.clone();
+                        tokio::spawn(async move {
+                            tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
+                            loop {
+                                let played =
+                                    try_bot_move(game_id, state_loop.clone(), tx_loop.clone())
+                                        .await;
+                                if !played {
+                                    break;
+                                }
+                                tokio::time::sleep(tokio::time::Duration::from_millis(600)).await;
                             }
-                            tokio::time::sleep(tokio::time::Duration::from_millis(600)).await;
-                        }
-                    });
+                            // Remove from active set so a future game can restart
+                            let mut guard = state_loop.active_bot_games.lock().unwrap();
+                            guard.remove(&game_id);
+                            tracing::info!(game_id = %game_id, "🤖 BotVsBot loop ended");
+                        });
+                    } else {
+                        tracing::debug!(game_id = %game_id, "🤖 BotVsBot loop already running, skipping duplicate spawn");
+                    }
                 }
             }
         }
@@ -363,6 +378,7 @@ async fn handle_client_message(text: &str, game_id: Uuid, state: &AppState) -> S
 
 /// Parse bot output into (from, to, promotion).
 /// All returned values are owned Strings — no non-Send borrow crosses an await.
+/// Automatically adds queen promotion when a pawn reaches the back rank.
 fn parse_bot_move(move_json: &str) -> Option<(String, String, Option<String>)> {
     // Try JSON object: {"from":"e2","to":"e4"} or {"from":"e2","to":"e4","promotion":"q"}
     if let Ok(obj) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(move_json) {
@@ -374,19 +390,41 @@ fn parse_bot_move(move_json: &str) -> Option<(String, String, Option<String>)> {
         let extra = obj
             .get("promotion")
             .and_then(|v| v.as_str())
-            .map(str::to_owned);
+            .map(str::to_owned)
+            .or_else(|| auto_promotion(&to));
         return Some((from, to, extra));
     }
     // Try JSON-quoted UCI string: "\"e2e4\""
     if let Ok(s) = serde_json::from_str::<String>(move_json) {
         if s.len() >= 4 {
-            return Some((s[0..2].to_owned(), s[2..4].to_owned(), None));
+            let to = s[2..4].to_owned();
+            let extra = if s.len() == 5 {
+                Some(s[4..5].to_owned())
+            } else {
+                auto_promotion(&to)
+            };
+            return Some((s[0..2].to_owned(), to, extra));
         }
     }
-    // Try plain UCI text: e2e4
+    // Try plain UCI text: e2e4 or e7e8q
     let t = move_json.trim();
     if t.len() >= 4 {
-        Some((t[0..2].to_owned(), t[2..4].to_owned(), None))
+        let to = t[2..4].to_owned();
+        let extra = if t.len() >= 5 {
+            Some(t[4..5].to_owned())
+        } else {
+            auto_promotion(&to)
+        };
+        Some((t[0..2].to_owned(), to, extra))
+    } else {
+        None
+    }
+}
+
+/// If a move ends on rank 1 or rank 8 it's a pawn promotion — default to queen.
+fn auto_promotion(to_square: &str) -> Option<String> {
+    if to_square.ends_with('1') || to_square.ends_with('8') {
+        Some("q".to_owned())
     } else {
         None
     }
@@ -461,6 +499,7 @@ async fn try_bot_move(
             "status": format!("{:?}", ag.status()),
             "legal_moves": snap.legal_moves,
             "move_history": snap.move_history,
+            "board": snap.board,
         })
         .to_string()
     };
@@ -476,70 +515,139 @@ async fn try_bot_move(
     };
 
     // ── 6. Parse move (pure sync — no .await) ───────────────────────────────
-    let (from, to, extra) = match parse_bot_move(&move_json) {
-        Some(m) => m,
+    // If the bot returned garbage, we'll still run apply_move_or_fallback with it;
+    // apply_move_or_fallback will try the bot move first (it will fail), then fall
+    // back to iterating all current legal moves automatically.
+    let (from, to, extra) = parse_bot_move(&move_json).unwrap_or_else(|| {
+        tracing::warn!(game_id = %game_id, "Bot bad move output: {:?} — will use fallback", move_json);
+        (String::new(), String::new(), None) // sentinel: empty move will fail, triggering fallback
+    });
+
+    // ── 7. Apply move — with full fallback over all current legal moves ─────────
+    let outcome = apply_move_or_fallback(
+        game_id,
+        &state,
+        &current_player_id,
+        from.clone(),
+        to.clone(),
+        extra.clone(),
+    )
+    .await;
+
+    let outcome = match outcome {
+        Some(o) => o,
         None => {
-            tracing::warn!(game_id = %game_id, "Bot bad move output: {:?}", move_json);
+            tracing::warn!(game_id = %game_id, "All legal moves rejected — stopping bot loop");
             return false;
         }
     };
 
-    // ── 7. Apply move ────────────────────────────────────────────────────────
+    // ── 8. Broadcast the outcome ─────────────────────────────────────────────
+    tracing::info!(
+        game_id = %game_id, player = %current_player_id,
+        "🤖 Bot played {} → {} ({})", from, to, outcome.notation
+    );
+    let terminal = outcome.status.is_terminal();
+
+    let _ = tx.send(BroadcastMsg {
+        json: serde_json::to_string(&ServerMessage::MoveAccepted {
+            notation: outcome.notation,
+            status: format!("{:?}", outcome.status),
+        })
+        .unwrap(),
+    });
+
+    if let Ok(Some(updated)) = state.game_cache.get(&game_id).await {
+        let snap = updated.snapshot();
+        let _ = tx.send(BroadcastMsg {
+            json: serde_json::to_string(&ServerMessage::GameState {
+                turn: snap.turn,
+                status: format!("{:?}", updated.status()),
+                legal_moves: snap.legal_moves,
+                move_history: snap.move_history,
+                board: snap.board,
+            })
+            .unwrap(),
+        });
+    }
+
+    if terminal {
+        let _ = tx.send(BroadcastMsg {
+            json: serde_json::to_string(&ServerMessage::GameOver {
+                status: format!("{:?}", outcome.status),
+            })
+            .unwrap(),
+        });
+        return false;
+    }
+    true
+}
+
+/// Try the bot-chosen move first; if rejected, iterate ALL current legal moves
+/// until one succeeds. This handles:
+/// - Race conditions (bot saw stale legal_moves before human's last move)
+/// - Pseudo-legal moves the engine later rejects
+/// - Unparseable bot output (sentinel empty move fails immediately, then we iterate)
+async fn apply_move_or_fallback(
+    game_id: Uuid,
+    state: &AppState,
+    player_id: &Uuid,
+    from: String,
+    to: String,
+    extra: Option<String>,
+) -> Option<MoveOutcome> {
+    // 1. Try the bot's chosen move first
     let generic = GenericMove {
         from: from.clone(),
         to: to.clone(),
         extra,
     };
     let use_case = ProcessMove::new(state.game_repo.clone(), state.game_cache.clone());
-    match use_case
-        .execute(&game_id, &current_player_id, &generic)
-        .await
-    {
-        Ok(outcome) => {
-            tracing::info!(
-                game_id = %game_id, player = %current_player_id,
-                "🤖 Bot played {} → {} ({})", from, to, outcome.notation
-            );
-            let terminal = outcome.status.is_terminal();
-            let status_str = format!("{:?}", outcome.status);
+    if let Ok(outcome) = use_case.execute(&game_id, player_id, &generic).await {
+        return Some(outcome);
+    }
+    tracing::warn!(game_id = %game_id, "Bot move {}→{} rejected — trying all current legal moves", from, to);
 
-            // Broadcast MoveAccepted
-            let _ = tx.send(BroadcastMsg {
-                json: serde_json::to_string(&ServerMessage::MoveAccepted {
-                    notation: outcome.notation,
-                    status: status_str.clone(),
-                })
-                .unwrap(),
-            });
+    // 2. Load FRESH legal_moves from cache (not from the bot's (possibly stale) snapshot)
+    let legal_uci: Vec<String> = {
+        let ag = state.game_cache.get(&game_id).await.ok()??;
+        ag.legal_moves_strings()
+    };
+    if legal_uci.is_empty() {
+        tracing::warn!(game_id = %game_id, "No legal moves available — game may be over");
+        return None;
+    }
 
-            // Broadcast updated GameState
-            if let Ok(Some(updated)) = state.game_cache.get(&game_id).await {
-                let snap = updated.snapshot();
-                let _ = tx.send(BroadcastMsg {
-                    json: serde_json::to_string(&ServerMessage::GameState {
-                        turn: snap.turn,
-                        status: format!("{:?}", updated.status()),
-                        legal_moves: snap.legal_moves,
-                        move_history: snap.move_history,
-                        board: snap.board,
-                    })
-                    .unwrap(),
-                });
-            }
-
-            // Broadcast GameOver if terminal
-            if terminal {
-                let _ = tx.send(BroadcastMsg {
-                    json: serde_json::to_string(&ServerMessage::GameOver { status: status_str })
-                        .unwrap(),
-                });
-                return false; // stop the BotVsBot loop
-            }
-            true // keep looping
+    // 3. Try each legal move in order until one is accepted
+    for mv_uci in &legal_uci {
+        if mv_uci.len() < 4 {
+            continue;
         }
-        Err(e) => {
-            tracing::warn!(game_id = %game_id, "Bot move rejected by engine: {}", e);
-            false
+        // legal_moves_strings() already encodes promotions correctly as 5-char UCI
+        // (e.g. "a2a1q" for pawn promotion). Do NOT add auto_promotion here —
+        // that would break moves by rooks/kings/queens that happen to land on rank 1 or 8.
+        let fb_to = mv_uci[2..4].to_owned();
+        let fb_extra = if mv_uci.len() >= 5 {
+            Some(mv_uci[4..5].to_owned())
+        } else {
+            None // not a promotion — don't guess
+        };
+        let fb = GenericMove {
+            from: mv_uci[0..2].to_owned(),
+            to: fb_to,
+            extra: fb_extra,
+        };
+        let uc = ProcessMove::new(state.game_repo.clone(), state.game_cache.clone());
+        if let Ok(outcome) = uc.execute(&game_id, player_id, &fb).await {
+            tracing::info!(game_id = %game_id, "Bot fallback played {}", mv_uci);
+            return Some(outcome);
         }
     }
+
+    tracing::warn!(
+        game_id = %game_id,
+        "All {} legal moves rejected — engine inconsistency, stopping bot",
+        legal_uci.len()
+    );
+    None
 }
