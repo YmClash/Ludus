@@ -16,6 +16,9 @@ use wasmtime::{Engine, Linker, Module, ResourceLimiter, Store};
 use crate::application::ports::bot_executor::{BotError, BotExecutor};
 
 const FUEL_LIMIT: u64 = 1_000_000;
+/// Signal exported by neural bots compiled with `features = ["neural"]`.
+/// When found, fuel limit is removed to allow ONNX inference.
+const NEURAL_SIGNAL: &str = "__LUDUS_NEURAL__";
 const MAX_MEMORY_BYTES: usize = 16 * 1024 * 1024; // 16 MB
 
 // ─── Resource Limiter ───────────────────────────────────
@@ -63,11 +66,20 @@ impl WasmSandbox {
         let module = Module::new(&self.engine, wasm_bytes)
             .map_err(|e| BotError::CompileError(e.to_string()))?;
 
+        // ── Detect neural bots (export __LUDUS_NEURAL__ signals unlimited fue buil) ──
+        let is_neural = module.exports().any(|e| e.name() == NEURAL_SIGNAL);
+        let fuel = if is_neural {
+            tracing::debug!("🧠 Neural bot detected — removing fuel limit");
+            u64::MAX
+        } else {
+            FUEL_LIMIT
+        };
+
         // ── Store with fuel + resource limiter ──────────────────────────────
         let mut store: Store<SandboxData> = Store::new(&self.engine, SandboxData);
         store.limiter(|data| data as &mut dyn ResourceLimiter);
         store
-            .set_fuel(FUEL_LIMIT)
+            .set_fuel(fuel)
             .map_err(|e| BotError::ExecutionError(e.to_string()))?;
 
         // ── Hermetic linker (zero imports) ──────────────────────────────────
