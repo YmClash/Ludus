@@ -1,3 +1,17 @@
+// ─── WASM: getrandom stub ────────────────────────────────────────────────────
+// tract-onnx pulls `rand` / `getrandom` as transitive deps.
+// On `wasm32-unknown-unknown` (wasmtime, no browser JS), getrandom has no
+// default backend and fails to compile. We register a zeroing stub — neural
+// inference itself never calls getrandom, so this is perfectly safe.
+#[cfg(target_arch = "wasm32")]
+mod wasm_getrandom {
+    fn stub(buf: &mut [u8]) -> Result<(), getrandom::Error> {
+        for b in buf.iter_mut() { *b = 0; }
+        Ok(())
+    }
+    getrandom::register_custom_getrandom!(stub);
+}
+
 /// Ludus Bot SDK
 ///
 /// # Write a bot
@@ -36,9 +50,14 @@
 /// ```
 use serde::{Deserialize, Serialize};
 
-// ─── Neural module (feature-gated) ──────────────────────────────────────────
+// ─── Neural module (feature-gated, tract-onnx, ~15MB WASM) ──────────────────
 #[cfg(feature = "neural")]
 pub mod neural;
+
+// ─── Micro-neural (no deps, ~100KB WASM) ─────────────────────────────────────
+// Recommended for most bots. Uses a custom binary weight format (.bin).
+// Export your model with: python ludus-nn/src/export_weights.py
+pub mod micro_neural;
 
 // ─── Game State ──────────────────────────────────────────────────────────────
 

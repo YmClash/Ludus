@@ -21,8 +21,9 @@ use crate::presentation::state::AppState;
 // Directory where WASM bots are stored: data/bots/<user_id>.wasm
 const BOT_DIR: &str = "data/bots";
 
-// Max allowed .wasm file size: 4 MB
-const MAX_WASM_SIZE: usize = 4 * 1024 * 1024;
+// Max allowed .wasm file size: 16 MB (matches sandbox memory limit).
+// Neural bots embed an ONNX model and need ~10-15 MB.
+const MAX_WASM_SIZE: usize = 16 * 1024 * 1024;
 
 #[derive(Serialize)]
 struct BotInfo {

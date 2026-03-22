@@ -57,8 +57,8 @@ export default function ProfilePage() {
             setMessage({ type: "error", text: "❌ Seuls les fichiers .wasm sont acceptés." });
             return;
         }
-        if (file.size > 4 * 1024 * 1024) {
-            setMessage({ type: "error", text: "❌ Fichier trop grand (max 4 MB)." });
+        if (file.size > 16 * 1024 * 1024) {
+            setMessage({ type: "error", text: "❌ Fichier trop grand (max 16 MB)." });
             return;
         }
 
@@ -160,7 +160,7 @@ export default function ProfilePage() {
                                 ? "Upload en cours..."
                                 : "Glissez votre .wasm ici ou cliquez pour parcourir"}
                         </p>
-                        <p className={styles.dropSubtext}>Format: .wasm · Max: 4 MB</p>
+                        <p className={styles.dropSubtext}>Format: .wasm · Max: 16 MB</p>
                         <input
                             ref={fileInputRef}
                             type="file"
