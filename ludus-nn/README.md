@@ -71,7 +71,28 @@ cp models/chess_eval.onnx ../ludus-sdk/models/chess_eval.onnx
 cd ../ludus-sdk
 cargo build --release --target wasm32-unknown-unknown --features neural
 # → target/wasm32-unknown-unknown/release/ludus_sdk.wasm
+
+#exporter les weights en binaire pour micro_neural
+cd ludus-nn
+python src/export_weights.py \
+    --checkpoint models/chess_eval_best.pt \
+    --output ../ludus-sdk/models/chess_eval.bin \
+    --validate
+
+
+# Depuis un checkpoint existant (pas besoin de réentraîner)
+python src/visualize.py `
+    --history ..\models\training_history.json `
+    --checkpoint ..\models\chess_eval_best.pt
+
+# Architecture seulement :
+python src/visualize.py --arch --checkpoint ..\models\chess_eval_best.pt
+
+# Distribution des poids seulement :
+python src/visualize.py --weights --checkpoint ..\models\chess_eval_best.pt
+
 ```
+
 
 ---
 

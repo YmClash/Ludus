@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from dataset import LichessDataset, LichessDatasetInMemory
 from model import build_model
 from export import export_onnx
+from visualize import generate_all
 
 
 # ─── Configuration par défaut ────────────────────────────────────────────────
@@ -81,15 +82,24 @@ def train(args: argparse.Namespace):
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, patience=2, factor=0.5)
     criterion = nn.BCEWithLogitsLoss()
 
-    # ── Boucle d'entraînement ─────────────────────────────────────────────────
+    # ── Boucle d'entrainement ─────────────────────────────────────────────────
     save_dir = Path(args.save_dir)
     save_dir.mkdir(parents=True, exist_ok=True)
     best_loss = float("inf")
 
+    # Historique pour les visualisations
+    history: dict = {
+        "batch_losses": [],
+        "epoch_train":  [],
+        "epoch_val":    [],
+        "lr_history":   [],
+    }
+
     for epoch in range(1, args.epochs + 1):
         model.train()
-        total_loss = 0.0
-        n_batches  = 0
+        total_loss   = 0.0
+        n_batches    = 0
+        batch_log    = []   # losses de chaque batch de cet epoch
         t0 = time.time()
 
         for batch_idx, (x, y) in enumerate(train_loader):
@@ -103,6 +113,7 @@ def train(args: argparse.Namespace):
             optimizer.step()
 
             total_loss += loss.item()
+            batch_log.append(loss.item())
             n_batches  += 1
 
             if batch_idx % args.log_every == 0 and batch_idx > 0:
@@ -116,6 +127,9 @@ def train(args: argparse.Namespace):
                 )
 
         avg_train = total_loss / max(n_batches, 1)
+        history["batch_losses"].append(batch_log)
+        history["epoch_train"].append(avg_train)
+        history["lr_history"].append(optimizer.param_groups[0]["lr"])
 
         # ── Validation ───────────────────────────────────────────────────────
         if val_loader is not None:
@@ -128,6 +142,7 @@ def train(args: argparse.Namespace):
                     val_loss += criterion(model(x), y).item()
                     n_val += 1
             avg_val = val_loss / max(n_val, 1)
+            history["epoch_val"].append(avg_val)
             scheduler.step(avg_val)
             print(f"Epoch {epoch}/{args.epochs} — train={avg_train:.4f}  val={avg_val:.4f}")
             monitor = avg_val
@@ -146,13 +161,31 @@ def train(args: argparse.Namespace):
             torch.save(model.state_dict(), best_path)
             print(f"  [best] Meilleur modele sauvegarde -> {best_path}")
 
+        # Sauvegarde intermediaire de l'historique
+        import json
+        hist_path = save_dir / "training_history.json"
+        with open(hist_path, "w", encoding="utf-8") as f:
+            json.dump(history, f)
+
     # ── Export ONNX ───────────────────────────────────────────────────────────
     print("\n[export] Export ONNX ...")
     model.load_state_dict(torch.load(save_dir / "chess_eval_best.pt", map_location="cpu"))
     onnx_path = save_dir / "chess_eval.onnx"
     export_onnx(model.cpu(), str(onnx_path))
     print(f"  -> {onnx_path}")
+
+    # ── Visualisations ────────────────────────────────────────────────────────
+    print("\n[viz] Generation des graphiques ...")
+    generate_all(
+        history_path    = str(save_dir / "training_history.json"),
+        checkpoint_path = str(save_dir / "chess_eval_best.pt"),
+        model_variant   = args.model_variant,
+        output_dir      = str(save_dir),
+    )
     print("\n[done] Entrainement termine !")
+    print(f"  Graphiques : {save_dir}/training_curves.png")
+    print(f"               {save_dir}/architecture.png")
+    print(f"               {save_dir}/weight_distributions.png")
 
 
 # ─── CLI ─────────────────────────────────────────────────────────────────────

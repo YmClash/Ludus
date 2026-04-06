@@ -1,3 +1,4 @@
 /target
 ludus-sdk\target
 .env
+/models

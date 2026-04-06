@@ -1,4 +1,5 @@
 use axum::{
+    extract::DefaultBodyLimit,
     routing::{delete, get, post},
     Router,
 };
@@ -36,7 +37,10 @@ pub fn create_router(state: AppState) -> Router {
         // WebSocket
         .route("/ws/game/{id}", get(ws_handler::ws_upgrade))
         // Bot sandbox
-        .route("/api/bots/upload", post(bot_handler::upload_bot))
+        // Override body limit to 16 MB for WASM upload (neural bots embed ONNX models).
+        // Other routes keep Axum's default 2 MB limit.
+        .route("/api/bots/upload", post(bot_handler::upload_bot)
+            .layer(DefaultBodyLimit::max(16 * 1024 * 1024)))
         .route("/api/bots/me", get(bot_handler::get_my_bot))
         .route("/api/bots/me", delete(bot_handler::delete_my_bot))
         .with_state(state)

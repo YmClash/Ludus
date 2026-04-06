@@ -11,3 +11,4 @@ onnxruntime>=1.16.0    # test inférence ONNX en Python
 tqdm>=4.65.0           # barres de progression
 pyyaml>=6.0.0          # config training
 numpy>=1.24.0
+matplotlib>=3.7.0      # courbes d'entrainement + diagramme reseau
