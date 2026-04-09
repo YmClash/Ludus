@@ -5,7 +5,7 @@
 }
 
 .container {
-    max-width: 720px;
+    max-width: 860px;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
@@ -50,6 +50,38 @@
     margin: 0.25rem 0 0;
 }
 
+/* ── Flash message ─── */
+.flash {
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.success {
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.3);
+    color: #86efac;
+}
+
+.error {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #fca5a5;
+}
+
+.info {
+    background: rgba(59, 130, 246, 0.12);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    color: #93c5fd;
+}
+
 /* ── Card ─── */
 .card {
     background: rgba(255, 255, 255, 0.02);
@@ -86,33 +118,27 @@
     line-height: 1.5;
 }
 
-.cardDesc code {
-    background: rgba(255, 255, 255, 0.08);
-    padding: 1px 5px;
-    border-radius: 4px;
-    font-family: monospace;
-    color: #daa520;
+/* ── Name input ─── */
+.nameInput {
+    width: 100%;
+    padding: 0.7rem 1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 215, 0, 0.2);
+    background: rgba(255, 255, 255, 0.04);
+    color: #fff;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+    box-sizing: border-box;
 }
 
-/* ── Status Badge ─── */
-.statusBadge {
-    display: inline-block;
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 0.85rem;
-    font-weight: 600;
+.nameInput::placeholder {
+    color: rgba(255, 255, 255, 0.3);
 }
 
-.active {
-    background: rgba(34, 197, 94, 0.15);
-    border: 1px solid rgba(34, 197, 94, 0.3);
-    color: #86efac;
-}
-
-.inactive {
-    background: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.25);
-    color: #fca5a5;
+.nameInput:focus {
+    border-color: rgba(255, 215, 0, 0.5);
+    background: rgba(255, 215, 0, 0.03);
 }
 
 /* ── Drop Zone ─── */
@@ -151,81 +177,150 @@
     margin: 0;
 }
 
-/* ── Messages ─── */
-.message {
-    padding: 12px 16px;
-    border-radius: 8px;
+/* ── Empty Garage ─── */
+.emptyGarage {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: rgba(255, 255, 255, 0.3);
+}
+
+.emptyIcon {
+    font-size: 3rem;
+    display: block;
+    margin-bottom: 0.75rem;
+    opacity: 0.4;
+}
+
+/* ── Bot Grid ─── */
+.botGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+}
+
+/* ── Bot Card ─── */
+.botCard {
+    position: relative;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 1.4rem 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    transition: border-color 0.2s, transform 0.15s;
+}
+
+.botCard:hover {
+    border-color: rgba(255, 215, 0, 0.25);
+    transform: translateY(-2px);
+}
+
+.botCardActive {
+    border-color: rgba(34, 197, 94, 0.4) !important;
+    background: rgba(34, 197, 94, 0.05) !important;
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.08);
+}
+
+/* ── Active badge ─── */
+.activeBadge {
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, #16a34a, #22c55e);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 0 0 8px 8px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+}
+
+.botIcon {
+    font-size: 2.4rem;
+    margin: 0.5rem 0;
+}
+
+.botName {
     font-size: 0.9rem;
-    font-weight: 500;
+    font-weight: 600;
+    color: #fff;
+    text-align: center;
+    margin: 0;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.success {
-    background: rgba(34, 197, 94, 0.12);
-    border: 1px solid rgba(34, 197, 94, 0.3);
-    color: #86efac;
+.botMeta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.72rem;
+    color: rgba(255, 255, 255, 0.35);
 }
 
-.error {
-    background: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-    color: #fca5a5;
+.botActions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    width: 100%;
+    justify-content: center;
 }
 
-.info {
-    background: rgba(59, 130, 246, 0.12);
-    border: 1px solid rgba(59, 130, 246, 0.3);
-    color: #93c5fd;
-}
-
-/* ── Delete Button ─── */
-.deleteBtn {
-    background: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-    color: #fca5a5;
+.btnActivate {
+    flex: 1;
+    padding: 7px 10px;
     border-radius: 8px;
-    padding: 10px 18px;
+    border: 1px solid rgba(255, 215, 0, 0.3);
+    background: rgba(255, 215, 0, 0.08);
+    color: #daa520;
+    font-size: 0.8rem;
+    font-weight: 600;
     cursor: pointer;
-    font-size: 0.85rem;
     transition: all 0.2s;
-    align-self: flex-start;
 }
 
-.deleteBtn:hover {
-    background: rgba(239, 68, 68, 0.2);
+.btnActivate:hover {
+    background: rgba(255, 215, 0, 0.18);
+    border-color: rgba(255, 215, 0, 0.6);
+}
+
+.btnDelete {
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    background: rgba(239, 68, 68, 0.07);
+    color: #fca5a5;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btnDelete:hover {
+    background: rgba(239, 68, 68, 0.18);
     border-color: rgba(239, 68, 68, 0.5);
 }
 
-/* ── SDK Info ─── */
-.sdkInfo {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    padding-top: 1.5rem;
-}
-
-.sdkInfo h3 {
-    color: rgba(255, 255, 255, 0.7);
-    font-size: 1rem;
-    margin: 0 0 0.75rem;
-}
-
-.sdkInfo ol {
+/* ── SDK list ─── */
+.sdkList {
     color: rgba(255, 255, 255, 0.5);
     font-size: 0.85rem;
-    line-height: 1.9;
-    margin: 0 0 0.75rem;
+    line-height: 2;
+    margin: 0;
     padding-left: 1.5rem;
 }
 
-.sdkInfo code {
+.sdkList code {
     background: rgba(255, 255, 255, 0.07);
     padding: 2px 6px;
     border-radius: 4px;
     font-family: monospace;
     color: #daa520;
     font-size: 0.82rem;
-}
-
-.sdkInfo p {
-    color: rgba(255, 255, 255, 0.35);
-    font-size: 0.82rem;
-    margin: 0;
 }

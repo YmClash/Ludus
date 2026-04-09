@@ -1,0 +1,17 @@
+{
+  "bots": [
+    {
+      "name": "chessbot 2",
+      "slug": "chessbot_2",
+      "size_bytes": 81614,
+      "uploaded_at": "2026-04-06T06:05:56.149688400+00:00"
+    },
+    {
+      "name": "chessbot nn 2",
+      "slug": "chessbot_nn_2",
+      "size_bytes": 8098913,
+      "uploaded_at": "2026-04-06T06:07:19.676797+00:00"
+    }
+  ],
+  "active": "chessbot_2"
+}

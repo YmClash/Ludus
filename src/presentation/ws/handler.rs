@@ -17,7 +17,7 @@ use super::messages::{ClientMessage, ServerMessage};
 use super::sessions::BroadcastMsg;
 use crate::presentation::state::AppState;
 
-const BOT_DIR: &str = "data/bots";
+use crate::presentation::handlers::bot_handler::active_bot_path;
 
 /// WebSocket upgrade handler — GET /ws/game/:id
 pub async fn ws_upgrade(
@@ -472,12 +472,14 @@ async fn try_bot_move(
         }
     };
 
-    // ── 3. Read bot WASM ─────────────────────────────────────────────────────
-    let wasm_path = std::path::PathBuf::from(BOT_DIR).join(format!("{}.wasm", current_player_id));
-    if !wasm_path.exists() {
-        // No bot for this player — human's turn, stop the loop
-        return false;
-    }
+    // ── 3. Read active bot WASM ──────────────────────────────────────────────
+    let wasm_path = match active_bot_path(&current_player_id.to_string()) {
+        Some(p) => p,
+        None => {
+            // No active bot for this player — human's turn, stop the loop
+            return false;
+        }
+    };
     let wasm_bytes: Vec<u8> = match tokio::fs::read(&wasm_path).await {
         Ok(b) => b,
         Err(e) => {
