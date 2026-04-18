@@ -37,7 +37,17 @@ python src/train.py \
     --max-games 10000 \
     --min-elo 1800 \
     --epochs 5
+
+# Entrainer un reseau NNUE avec 50 epoch
+python src/train_nnue.py `
+    --pgn data\lichess_db_standard_rated_2013-01.pgn.zst `
+    --H 64 `
+    --max-games 5000 `
+    --min-elo 1800 `
+    --epochs 50 `
+    --batch-size 512 `
 ```
+
 
 ## Filtres recommandés
 

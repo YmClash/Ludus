@@ -452,6 +452,8 @@ async fn try_bot_move(
         }
     };
     if is_terminal {
+        // Free warm sessions for this finished game
+        state.orchestrator.cleanup_game(game_id);
         return false;
     }
 
@@ -506,12 +508,18 @@ async fn try_bot_move(
         .to_string()
     };
 
-    // ── 5. Execute bot WASM ──────────────────────────────────────────────────
-    tracing::info!(game_id = %game_id, player = %current_player_id, "🤖 Executing bot");
-    let move_json: String = match state.bot_executor.execute(&wasm_bytes, &state_json).await {
+    // ── 5. Execute bot via MatchOrchestrator (warm session) ──────────────────
+    // First call: compiles module (or hits cache) + creates WarmSession (model loads once).
+    // Subsequent calls: reuses warm instance — model state persists, ~0ms overhead.
+    tracing::info!(game_id = %game_id, player = %current_player_id, "🤖 Bot thinking...");
+    let move_json: String = match state
+        .orchestrator
+        .execute_for_session(game_id, current_player_id, wasm_bytes, state_json)
+        .await
+    {
         Ok(j) => j,
         Err(e) => {
-            tracing::warn!(game_id = %game_id, "Bot executor error: {}", e);
+            tracing::warn!(game_id = %game_id, "Orchestrator error: {}", e);
             return false;
         }
     };
@@ -574,6 +582,8 @@ async fn try_bot_move(
     }
 
     if terminal {
+        // Game over — free warm WASM sessions for all players in this game
+        state.orchestrator.cleanup_game(game_id);
         let _ = tx.send(BroadcastMsg {
             json: serde_json::to_string(&ServerMessage::GameOver {
                 status: format!("{:?}", outcome.status),

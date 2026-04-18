@@ -9,7 +9,7 @@ use ludus::infrastructure::cache::redis_game_cache::RedisGameCache;
 use ludus::infrastructure::persistence::in_memory_game_repo::InMemoryGameRepo;
 use ludus::infrastructure::persistence::pg_game_repo::PgGameRepo;
 use ludus::infrastructure::persistence::pg_user_repo::PgUserRepo;
-use ludus::infrastructure::sandbox::WasmSandbox;
+use ludus::infrastructure::sandbox::{MatchOrchestrator, WasmSandbox};
 use ludus::presentation::routes::create_router;
 use ludus::presentation::state::AppState;
 use ludus::presentation::ws::sessions::GameSessions;
@@ -100,13 +100,31 @@ async fn main() {
         tracing::warn!("⚠️  WasmSandbox init failed: {}. Using default.", e);
         WasmSandbox::default()
     }));
+    // ─── MatchOrchestrator (module cache + warm sessions) ────────────────
+    let orchestrator = Arc::new(MatchOrchestrator::new().unwrap_or_else(|e| {
+        tracing::warn!("MatchOrchestrator init failed: {}", e);
+        MatchOrchestrator::default()
+    }));
+    // Background: evict stale WASM sessions every 10 minutes
+    {
+        let orc = Arc::clone(&orchestrator);
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(std::time::Duration::from_secs(600));
+            loop {
+                tick.tick().await;
+                orc.evict_stale();
+                let (m, s) = orc.stats();
+                tracing::debug!(modules = m, sessions = s, "WASM eviction pass");
+            }
+        });
+    }
 
-    // Build application state
     let state = AppState {
         game_repo,
         game_cache,
         user_repo,
         bot_executor,
+        orchestrator,
         sessions: GameSessions::new(),
         active_bot_games: std::sync::Arc::new(std::sync::Mutex::new(
             std::collections::HashSet::new(),

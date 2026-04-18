@@ -2,3 +2,4 @@
 ludus-sdk\target
 .env
 /models
+.venv

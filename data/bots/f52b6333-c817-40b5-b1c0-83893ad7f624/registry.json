@@ -11,7 +11,19 @@
       "slug": "chessbot_nn_2",
       "size_bytes": 8098913,
       "uploaded_at": "2026-04-06T06:07:19.676797+00:00"
+    },
+    {
+      "name": "Chessbot_NNUE",
+      "slug": "chessbot_nnue",
+      "size_bytes": 300551,
+      "uploaded_at": "2026-04-14T20:59:41.210200900+00:00"
+    },
+    {
+      "name": "CHESSBOT_NNUE_10",
+      "slug": "chessbot_nnue_10",
+      "size_bytes": 300551,
+      "uploaded_at": "2026-04-14T22:06:42.255719500+00:00"
     }
   ],
-  "active": "chessbot_2"
+  "active": "chessbot_nnue"
 }

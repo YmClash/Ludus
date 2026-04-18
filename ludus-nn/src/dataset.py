@@ -70,6 +70,30 @@ def get_elo(game: chess.pgn.Game, color: chess.Color) -> Optional[int]:
         return None
 
 
+def _chess_board_to_list(board: chess.Board) -> list:
+    """
+    Convertit un chess.Board en liste Ludus : list[8][8] de 'wP', 'bK', '' etc.
+
+    Format identique a celui envoye par le serveur dans GameState.board :
+      - board[0] = rang 1 (rangee des blancs)
+      - board[7] = rang 8 (rangee des noirs)
+      - board[row][col] = '' si vide, 'wP' 'bK' etc. sinon
+    """
+    result = []
+    for rank in range(8):        # rank 0 = a1..h1
+        row = []
+        for file in range(8):
+            sq    = chess.square(file, rank)
+            piece = board.piece_at(sq)
+            if piece is None:
+                row.append("")
+            else:
+                color = "w" if piece.color == chess.WHITE else "b"
+                row.append(f"{color}{piece.symbol().upper()}")
+        result.append(row)
+    return result
+
+
 # ─── Iterable Dataset (streaming, pas de RAM excessive) ──────────────────────
 
 class LichessDataset(IterableDataset):
@@ -98,13 +122,15 @@ class LichessDataset(IterableDataset):
         max_games: Optional[int] = None,
         max_ply: int = 120,
         skip_opening: int = 10,
+        _collect_raw: bool = False,   # si True, __iter__ yielde 5-tuples (x,y,board_list,uci,label)
     ):
-        self.pgn_path = Path(pgn_path)
-        self.min_elo = min_elo
-        self.neg_per_pos = neg_per_pos
-        self.max_games = max_games
-        self.max_ply = max_ply
+        self.pgn_path     = Path(pgn_path)
+        self.min_elo      = min_elo
+        self.neg_per_pos  = neg_per_pos
+        self.max_games    = max_games
+        self.max_ply      = max_ply
         self.skip_opening = skip_opening
+        self._collect_raw = _collect_raw
 
     def __iter__(self) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
         games_read = 0
@@ -124,17 +150,14 @@ class LichessDataset(IterableDataset):
                 games_read += 1
                 yield from self._extract_samples(game)
 
-    def _extract_samples(
-        self, game: chess.pgn.Game
-    ) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
+    def _extract_samples(self, game: chess.pgn.Game) -> Iterator:
         board = game.board()
-        ply = 0
+        ply   = 0
 
         for node in game.mainline():
-            move = node.move
+            move  = node.move
             color = board.turn
 
-            # Filtres temporels
             if ply < self.skip_opening:
                 board.push(move)
                 ply += 1
@@ -142,7 +165,6 @@ class LichessDataset(IterableDataset):
             if ply > self.max_ply:
                 break
 
-            # Filtre ELO
             elo = get_elo(game, color)
             if elo is not None and elo < self.min_elo:
                 board.push(move)
@@ -150,7 +172,7 @@ class LichessDataset(IterableDataset):
                 continue
 
             outcome = game_outcome_for_color(game, color)
-            if outcome < 0:  # partie inachevée → skip
+            if outcome < 0:
                 break
 
             legal = list(board.legal_moves)
@@ -159,19 +181,27 @@ class LichessDataset(IterableDataset):
                 ply += 1
                 continue
 
-            # ── Échantillon positif : le coup joué ──────────────────────────
-            x_pos = torch.from_numpy(encode_sample(board, move))
-            # Label pondéré par l'outcome : victoire=1.0, draw=0.5, défaite=0.0
-            y_pos = torch.tensor([outcome], dtype=torch.float32)
-            yield x_pos, y_pos
+            # Snapshot du plateau AVANT le coup (pour NNUE, si demande)
+            board_list = _chess_board_to_list(board) if self._collect_raw else None
 
-            # ── Échantillons négatifs : coups aléatoires ─────────────────────
-            others = [m for m in legal if m != move]
+            # ── Echantillon positif ──────────────────────────────────────────
+            x_pos = torch.from_numpy(encode_sample(board, move))
+            y_pos = torch.tensor([outcome], dtype=torch.float32)
+            if self._collect_raw:
+                yield x_pos, y_pos, board_list, move.uci(), outcome
+            else:
+                yield x_pos, y_pos
+
+            # ── Echantillons negatifs ────────────────────────────────────────
+            others      = [m for m in legal if m != move]
             neg_samples = random.sample(others, min(self.neg_per_pos, len(others)))
             for neg_move in neg_samples:
                 x_neg = torch.from_numpy(encode_sample(board, neg_move))
                 y_neg = torch.tensor([0.0], dtype=torch.float32)
-                yield x_neg, y_neg
+                if self._collect_raw:
+                    yield x_neg, y_neg, board_list, neg_move.uci(), 0.0
+                else:
+                    yield x_neg, y_neg
 
             board.push(move)
             ply += 1
@@ -183,16 +213,26 @@ class LichessDatasetInMemory(Dataset):
     """
     Charge toutes les parties en RAM.
     Utile pour tester ou pour de petits fichiers (~10k parties max).
+
+    Attributs :
+        samples       : list[(x_tensor, y_tensor)]          — pour train.py
+        _raw_samples  : list[(board_list, uci_str, label)]  — pour train_nnue.py
     """
 
     def __init__(self, pgn_path: str | Path, **kwargs):
         super().__init__()
         print(f"Chargement du dataset depuis {pgn_path} …")
-        self.samples: list[tuple[torch.Tensor, torch.Tensor]] = []
-        streaming = LichessDataset(pgn_path, **kwargs)
-        for x, y in tqdm(streaming, desc="Positions extraites"):
+        self.samples:      list[tuple[torch.Tensor, torch.Tensor]] = []
+        self._raw_samples: list[tuple[list, str, float]]            = []
+
+        # Passe unique avec _collect_raw=True : on recupere les deux formats
+        streaming = LichessDataset(pgn_path, _collect_raw=True, **kwargs)
+        for item in tqdm(streaming, desc="Positions extraites"):
+            x, y, board_list, uci_str, label = item
             self.samples.append((x, y))
-        print(f"  → {len(self.samples)} échantillons chargés")
+            self._raw_samples.append((board_list, uci_str, float(label)))
+
+        print(f"  → {len(self.samples)} echantillons charges")
 
     def __len__(self) -> int:
         return len(self.samples)
